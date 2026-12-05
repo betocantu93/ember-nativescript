@@ -1,0 +1,52 @@
+// Renders Ember components into native views with Ember's public `renderComponent`, which takes the
+// document to build with (`env.document`). Nothing private from Ember is used here.
+
+import { renderComponent } from '@ember/renderer';
+
+import type { NativeAdapter } from './adapter.ts';
+import { NativeDocument, NativeElement } from './dom.ts';
+
+// `renderComponent` checks `into instanceof Element` before clearing its target. Neither Node nor
+// NativeScript has a global Element, so the shim's element class stands in for it.
+const globals = globalThis as { Element?: unknown };
+globals.Element ??= NativeElement;
+
+export interface NativeRoot<View = unknown> {
+  /** The root element; its view is what the toolkit shows. */
+  element: NativeElement;
+  view: View;
+  destroy(): void;
+}
+
+export interface RenderNativeOptions {
+  document: NativeDocument;
+  /** The tag of the root view the component renders into, such as `page` or `stackLayout`. */
+  root?: string;
+  args?: Record<string, unknown>;
+  owner?: object;
+}
+
+export function createDocument(adapter: NativeAdapter): NativeDocument {
+  return new NativeDocument(adapter);
+}
+
+export function renderNative<View>(
+  component: object,
+  { document, root = 'page', args, owner = {} }: RenderNativeOptions,
+): NativeRoot<View> {
+  const element = document.createElement(root);
+  if (!element.view) throw new Error(`[ember-native] <${root}> has no view, so it can't be a root.`);
+
+  const result = renderComponent(component, {
+    into: element as unknown as Element,
+    owner,
+    args,
+    env: { document: document as unknown as Document, isInteractive: true, hasDOM: true } as never,
+  });
+
+  return {
+    element,
+    view: element.view as View,
+    destroy: () => result.destroy(),
+  };
+}

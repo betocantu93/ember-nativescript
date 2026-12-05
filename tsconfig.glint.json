@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["ember-source/types"] },
+  "include": ["src/**/*.ts", "components/**/*.gts"]
+}

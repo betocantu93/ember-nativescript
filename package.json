@@ -1,0 +1,27 @@
+{
+  "name": "ember-native-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@glimmer/component": "^2.2.1",
+    "@nativescript/core": "9.1.4",
+    "ember-source": "~7.4.2"
+  },
+  "devDependencies": {
+    "@glint/ember-tsc": "1.14.4",
+    "@glint/template": "1.11.1",
+    "inertia-ember": "workspace:*",
+    "typescript": "5.9.3",
+    "vite": "^8.3.0",
+    "vitest": "5.1.1"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./fake": "./src/fake-adapter.ts",
+    "./components/*": "./components/*"
+  }
+}
