@@ -1,0 +1,6 @@
+node_modules/
+.ns-vite-build/
+app/platforms/
+app/hooks/
+app/App_Resources/
+*.log

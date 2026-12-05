@@ -2,8 +2,8 @@
 // are Frame pages, and the Home screen pushed as the first page.
 
 import { Application, Frame, type Page } from '@nativescript/core';
-import { createDocument, Navigator, NativeScriptAdapter, type FrameHost } from 'ember-native-spike';
-import Home from 'ember-native-spike/components/Home.gts';
+import { createDocument, Navigator, NativeScriptAdapter, type FrameHost } from 'ember-native';
+import Home from 'ember-native/components/Home.gts';
 
 const document = createDocument(new NativeScriptAdapter());
 

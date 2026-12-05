@@ -1,11 +1,10 @@
-# Ember Native (spike)
+# Ember Native
 
 Can Ember render real native views, the way React Native or NativeScript-Vue do, rather than a WebView? This spike
 says yes for the rendering core: Ember 7.4's public `renderComponent` takes the document to build with, so a small
 DOM whose elements are native views is enough for Glimmer to build, update and tear down a native tree.
 
 ```
-experiments/ember-native/
   src/
     adapter.ts               the interface a toolkit implements (create a view, set a property, insert, listen…)
     dom.ts                   the DOM Glimmer needs, mirrored onto views through an adapter
@@ -26,14 +25,14 @@ pnpm install
 ```
 
 ```bash
-pnpm --filter ember-native-spike test
+pnpm test
 ```
 
 ```bash
-pnpm --filter ember-native-spike typecheck
+pnpm typecheck
 ```
 
-The tests render the .gts components (compiled by inertia-ember's Vite plugin) into the fake adapter and assert the
+The tests render the .gts components (compiled by the Vite plugin from inertia-ember, used only to compile .gts; nothing here depends on Inertia) into the fake adapter and assert the
 native tree itself: the XML it would be in a NativeScript page, taps and typing through native-style events, `{{#if}}`
 adding and removing views, keyed `{{#each}}` moving the same view objects when rows reorder, two-screen navigation,
 and that destroying a render leaves no views and no listeners behind. They run in Node with no `window` or `document`
@@ -44,7 +43,7 @@ global, which is also the situation on a device.
 The app bundles with Vite here; running it needs a machine with the platform SDKs.
 
 ```bash
-cd experiments/ember-native/app
+cd app
 ```
 
 ```bash
