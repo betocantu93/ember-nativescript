@@ -1,0 +1,24 @@
+{
+  "name": "ember-native-app",
+  "private": true,
+  "main": "src/app.ts",
+  "scripts": {
+    "build:android": "vite build -- --env.android",
+    "build:ios": "vite build -- --env.ios"
+  },
+  "dependencies": {
+    "@glimmer/component": "^2.2.1",
+    "@nativescript/core": "9.1.4",
+    "@valor/nativescript-websockets": "^2.0.2",
+    "ember-native-spike": "workspace:*",
+    "ember-source": "~7.4.2"
+  },
+  "devDependencies": {
+    "@nativescript/android": "~9.0.0",
+    "@nativescript/ios": "~9.0.0",
+    "@nativescript/vite": "8.0.24",
+    "inertia-ember": "workspace:*",
+    "typescript": "5.9.3",
+    "vite": "^8.3.0"
+  }
+}

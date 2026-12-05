@@ -1,0 +1,13 @@
+.card {
+  padding: 16;
+  margin: 8;
+  background-color: #f4f4f5;
+  border-radius: 8;
+}
+.h2 {
+  font-size: 22;
+  font-weight: bold;
+}
+.btn {
+  margin-top: 8;
+}
