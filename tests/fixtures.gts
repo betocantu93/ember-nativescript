@@ -128,6 +128,14 @@ export const FailingDecoration = <template>
   </gridLayout>
 </template>;
 
+/** A view whose native view comes later, like one on a page being navigated to. */
+export const seen: unknown[] = [];
+const see = (view: unknown): (() => void) => {
+  seen.push(view);
+  return () => seen.push('gone');
+};
+export const LateView = <template><lateView id='late' {{nativeView see}} /></template>;
+
 /** Two-way bindings, a native view handed out, platform blocks and gestures. */
 export class Bound extends Component {
   @tracked name = 'Ada';

@@ -2,8 +2,8 @@ import { renderSettled } from '@ember/renderer';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createDocument, renderNative } from '../src/render.ts';
-import { FakeAdapter, type FakeView } from '../src/fake-adapter.ts';
-import { Bound, Composite, events, FailingDecoration, Form, instances, Tapper } from './fixtures.gts';
+import { FAKE_TAGS, FAKE_UNLOADED_TAGS, FakeAdapter, type FakeView } from '../src/fake-adapter.ts';
+import { Bound, Composite, events, FailingDecoration, Form, instances, LateView, seen, Tapper } from './fixtures.gts';
 
 function render(component: object, root = 'stackLayout', platform: 'ios' | 'android' = 'ios') {
   const document = createDocument(new FakeAdapter(platform));
@@ -142,6 +142,24 @@ describe('events', () => {
 });
 
 describe('bind, nativeView, platform blocks and gestures', () => {
+  it('hands over a view that has no native view yet once it loads', async () => {
+    FAKE_TAGS.add('lateView');
+    FAKE_UNLOADED_TAGS.add('lateView');
+    seen.length = 0;
+    const { result } = render(LateView);
+    await renderSettled();
+    const late = result.view.byId('late');
+    expect(seen).toEqual([]);
+    late.notify('loaded');
+    expect(seen).toEqual([late]);
+    late.notify('loaded');
+    expect(seen).toEqual([late]);
+    result.destroy();
+    await renderSettled();
+    expect(seen).toEqual([late, 'gone']);
+    expect(late.listenerCount).toBe(0);
+  });
+
   it('logs a nativeView callback that throws, and still installs the modifiers after it', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     events.length = 0;

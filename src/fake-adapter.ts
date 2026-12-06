@@ -59,6 +59,8 @@ const NOT_PROPERTIES = new Set([
   'element',
 ]);
 export const FAKE_TAGS = new Set([...LAYOUTS, ...CONTENT_VIEWS, ...LEAF_VIEWS]);
+/** Tags whose views start without a native view, like those on a page still being navigated to, until `loaded`. */
+export const FAKE_UNLOADED_TAGS = new Set<string>();
 
 export class FakeView {
   /** Properties as strings, for toXML() and assertions. */
@@ -75,7 +77,12 @@ export class FakeView {
   /** For a frame: its pages and modals. */
   frame?: FakeFrame;
 
-  constructor(readonly tag: string) {}
+  /** Whether its native view exists; see FAKE_UNLOADED_TAGS. `notify('loaded')` sets it. */
+  isLoaded: boolean;
+
+  constructor(readonly tag: string) {
+    this.isLoaded = !FAKE_UNLOADED_TAGS.has(tag);
+  }
 
   get content(): FakeView | undefined {
     return CONTENT_VIEWS.has(this.tag) ? this.children[0] : undefined;
@@ -87,6 +94,7 @@ export class FakeView {
 
   /** Fires an event the way NativeScript's View.notify does, with { eventName, object }. */
   notify(eventName: string, extra: Record<string, unknown> = {}): void {
+    if (eventName === 'loaded') this.isLoaded = true;
     for (const listener of [...(this.listeners.get(eventName) ?? [])]) {
       listener({ eventName, object: this, ...extra });
     }

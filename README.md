@@ -131,8 +131,10 @@ fadeIn = (view: StackLayout) => {
 };
 ```
 
-For animations, focus, scrolling to a position, a plugin's API. If the function returns another one, that runs when
-the element goes away.
+For animations, focus, scrolling to a position, a plugin's API. The function runs once the native view exists: on a
+page that is still being navigated to, that's at the view's `loaded`, so core's animations don't read an undefined
+`nativeView`. If it returns another function, that runs when the element goes away. If it throws, the error is logged
+and the rest of the template still renders, its `{{on}}` handlers included.
 
 ### Platforms
 
