@@ -15,10 +15,11 @@
   template still renders; before, the modifiers after it (a button's `{{on 'tap'}}`) never installed.
 - `{{nativeView}}` types the view as NativeScript's `View` on tags HTML also has (`label`, `button`…).
 - A page whose `<actionBar>` goes away gets a blank one; NativeScript throws on `actionBar = null`.
-- The template is published as `ember-nativescript-template` 9.0.0 (its version follows NativeScript's major, which
+- The template is published as `ember-nativescript-template` 9.0.1 (its version follows NativeScript's major, which
   `ns create` asks for): `ns create my-app --template ember-nativescript-template` makes a to-do app with a list, a
   service, navigation, Glint and tests.
 - The template lets pnpm run the install scripts NativeScript needs with `allowBuilds` (pnpm 11 and later) as well as
-  `onlyBuiltDependencies` (pnpm 10); pnpm 12 stopped `ns create` with ERR_PNPM_IGNORED_BUILDS.
+  `onlyBuiltDependencies` (pnpm 10); pnpm 12 stopped `ns create` with ERR_PNPM_IGNORED_BUILDS. Template 9.0.0 shipped
+  without it.
 - The template and demos use the 9.1 runtimes (`@nativescript/ios` 9.1.1 has the module loader HMR needs) and
   `@valor/nativescript-websockets`, which HMR imports.
