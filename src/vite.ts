@@ -37,5 +37,9 @@ export function emberConfig(
   // @nativescript/vite reads this when it collects the vendor bundle, after the config has loaded.
   process.env.NS_VENDOR_EXCLUDE = [...excludes].join(',');
 
-  return mergeConfig(mergeConfig(typescriptConfig({ mode }), { plugins: [ember()] }), overrides);
+  // `__WEB__` is false on a phone, so `if (__WEB__)` blocks are dropped from the bundle (vite-web.ts sets it true).
+  return mergeConfig(
+    mergeConfig(typescriptConfig({ mode }), { plugins: [ember()], define: { __WEB__: 'false' } }),
+    overrides,
+  );
 }

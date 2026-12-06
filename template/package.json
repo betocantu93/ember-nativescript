@@ -35,6 +35,8 @@
   "scripts": {
     "ios": "ns run ios",
     "android": "ns run android",
+    "web": "vite -c vite.web.config.mts",
+    "build:web": "vite build -c vite.web.config.mts",
     "test": "vitest run",
     "typecheck": "ember-tsc --noEmit"
   },

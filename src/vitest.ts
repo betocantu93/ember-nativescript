@@ -23,6 +23,8 @@ export function emberTestConfig(overrides: UserConfig & { test?: Record<string, 
     {
       plugins: [ember()],
       resolve: { alias: [{ find: /^@nativescript\/core$/, replacement: stub }] },
+      // The tests run the app as on a phone.
+      define: { __WEB__: 'false' },
       test: {
         environment: 'node',
         include: ['tests/**/*.test.ts'],

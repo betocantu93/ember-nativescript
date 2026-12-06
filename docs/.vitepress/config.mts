@@ -48,6 +48,7 @@ export default defineConfig({
           { text: 'Long lists', link: '/guide/lists' },
           { text: 'Plugins and native APIs', link: '/guide/plugins' },
           { text: 'Tests without a phone', link: '/guide/testing' },
+          { text: 'In a browser', link: '/guide/web' },
         ],
       },
       {

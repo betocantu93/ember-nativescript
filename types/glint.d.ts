@@ -104,7 +104,9 @@ export interface CommonNativeAttributes {
   flexWrapBefore?: boolean | 'true' | 'false';
   alignSelf?: NS.AlignSelf;
   /** Set on one platform only: `ios:text='Tap'`. A dotted name sets a nested property: `ios.position='right'`. */
-  [platformOnly: `ios:${string}` | `android:${string}` | `ios.${string}` | `android.${string}`]: unknown;
+  [
+    platformOnly: `ios:${string}` | `android:${string}` | `web:${string}` | `ios.${string}` | `android.${string}`
+  ]: unknown;
 }
 
 export type NativeAttributes<View> = {
@@ -120,6 +122,9 @@ type NativeTagAttributes = {
 };
 
 declare global {
+  /** True in the web build (`ember-nativescript/vite-web`), false in the NativeScript bundles. */
+  const __WEB__: boolean;
+
   // `label`, `button`, `span`, `progress` and `frame` are also HTML tags: their element type stays HTML's, but their
   // attributes are looked up by name, here first.
   interface GlintCustomElementTagNameMap extends NativeTags {}

@@ -20,6 +20,9 @@ What you write is a normal Ember app, minus the browser:
 What you don't get: routes and the router, HTML elements, and anything that needs a browser's `window` or `document`.
 Screens are components you navigate to with a [navigator](/guide/navigation).
 
+The same app also runs [in a browser](/guide/web), experimentally: a web adapter draws the views with HTML elements and
+gives each screen a URL. It's for links, demos and previews, not for building a website.
+
 ## How it compares
 
 |                | ember-nativescript | Capacitor or Cordova | React Native           |

@@ -11,6 +11,10 @@ ns run android
 ```
 
 ```bash
+npm run web
+```
+
+```bash
 npm test
 ```
 
@@ -19,6 +23,8 @@ npm run typecheck
 ```
 
 - `ns run` builds, installs and reloads the app on a simulator, an emulator or a plugged-in phone as you save.
+- `npm run web` serves the same app in a browser, each screen with its own URL (`src/main.web.ts`). An experiment:
+  plugins with native code need a web branch.
 - `npm test` runs the screens in Node, without a phone (`tests/`).
 - `npm run typecheck` checks the templates with Glint: tags, attributes, events and `{{bind}}` fields.
 

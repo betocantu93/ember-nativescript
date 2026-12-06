@@ -15,11 +15,11 @@ Types: `NativeAppOptions`, `NativeApp`, `NavigateOptions`, `ModalOptions`, `Crea
 
 ### Components
 
-| Export           |                                                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `NativeList`     | a recycling `ListView`: `@items`, `@row` or `@rows` with `@rowKind`, `@onItemTap`, `@onLoadMore`. See [Long lists](/guide/lists)         |
-| `NativeFrame`    | a Frame with a navigator of its own: `@main`, `@args`, `@name`, `@onNavigator`. See [A frame per tab](/guide/navigation#a-frame-per-tab) |
-| `IOS`, `Android` | render their block on one platform. See [Platforms](/guide/platforms)                                                                    |
+| Export                  |                                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `NativeList`            | a recycling `ListView`: `@items`, `@row` or `@rows` with `@rowKind`, `@onItemTap`, `@onLoadMore`. See [Long lists](/guide/lists)         |
+| `NativeFrame`           | a Frame with a navigator of its own: `@main`, `@args`, `@name`, `@onNavigator`. See [A frame per tab](/guide/navigation#a-frame-per-tab) |
+| `IOS`, `Android`, `Web` | render their block on one platform. See [Platforms](/guide/platforms)                                                                    |
 
 ### Modifiers
 
@@ -31,10 +31,10 @@ Types: `NativeAppOptions`, `NativeApp`, `NavigateOptions`, `ModalOptions`, `Crea
 
 ### Platforms
 
-| Export                   |                                                            |
-| ------------------------ | ---------------------------------------------------------- |
-| `isIOS()`, `isAndroid()` | which platform the app runs on                             |
-| `platform()`             | `'ios'`, `'android'`, or `undefined` before the app starts |
+| Export                              |                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `isIOS()`, `isAndroid()`, `isWeb()` | which platform the app runs on                                      |
+| `platform()`                        | `'ios'`, `'android'`, `'web'`, or `undefined` before the app starts |
 
 ### Elements
 
@@ -87,3 +87,25 @@ Types: `StartAppOptions`, `TestApp`, `Target`.
 | Export                        |                                                                     |
 | ----------------------------- | ------------------------------------------------------------------- |
 | `emberTestConfig(overrides?)` | Vitest with .gts, decorators, Node, and the @nativescript/core stub |
+
+## `ember-nativescript/web`
+
+Experimental. See [In a browser](/guide/web).
+
+| Export                                                                      |                                                                                |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `createWebApp({ main, args?, services?, modules?, routes?, base?, into? })` | the app in a browser; returns `{ owner, navigator, router }`                   |
+| `WebRouter`                                                                 | matches paths to routes and screens to paths (`match`, `pathFor`, `titleFor`)  |
+| `WebAdapter`, `WebFrameHost`                                                | the views as HTML elements, and a frame's stack kept in step with the history  |
+| `emit(view, name, data?)`, `emitLoaded(view)`                               | raise a NativeScript event on a web view, for an element you register yourself |
+| `installStyles()`, `WEB_STYLES`                                             | the views' CSS, added once by `createWebApp`                                   |
+| `convertNativeScriptCss(css)`                                               | NativeScript's CSS as the browser's                                            |
+
+Types: `WebApp`, `WebAppOptions`, `Routes`, `RouteDefinition`, `RouteParams`.
+
+## `ember-nativescript/vite-web`
+
+| Export                       |                                                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `emberWebConfig(overrides?)` | .gts, `@nativescript/core` as its browser version, `__WEB__` true, and the app's NativeScript CSS converted |
+| `nativeScriptCss()`          | the CSS conversion alone, as a Vite plugin                                                                  |

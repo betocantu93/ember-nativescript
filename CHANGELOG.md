@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **In a browser (experimental):** `ember-nativescript/web` and `ember-nativescript/vite-web` run the same app on HTML
+  elements. A routes table gives screens URLs; the browser's back and forward move between screens and close modals,
+  and a link opens its screen over the first one. The template gets `npm run web` and `npm run build:web`.
+- `web` is a platform: `web:` attributes, `<Web>`, `isWeb()`, and `__WEB__` (false in the NativeScript bundles and
+  in tests).
+
 ## Template 9.0.2
 
 - With pnpm, the app quit at launch under `ns run`: @nativescript/vite serves packages from `node_modules/<name>`, and

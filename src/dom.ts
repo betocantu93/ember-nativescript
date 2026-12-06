@@ -9,7 +9,7 @@
 //   Text anywhere else has no native counterpart and is dropped (`droppedText` counts it).
 // - Some children go into a property of their parent instead (a page's ActionBar, a label's FormattedString): see
 //   elements.ts.
-// - `ios:` and `android:` attributes only apply on that platform, as in NativeScript's XML.
+// - `ios:`, `android:` and `web:` attributes only apply on that platform, as in NativeScript's XML.
 // - Attributes become view properties: a static attribute as the string it is, as NativeScript's XML assigns it, and
 //   a dynamic one as its value (an array of items, a Date, an image), the way Vue and React set props.
 // - Event listeners become view listeners.
@@ -314,9 +314,9 @@ export class NativeElement extends NativeParent {
     return unsupported('insertAdjacentHTML (a triple-curly {{{html}}} or htmlSafe string)');
   }
 
-  // `ios:title` is `title` on iOS and nothing on Android, and the other way round.
+  // `ios:title` is `title` on iOS and nothing elsewhere; `android:` and `web:` likewise.
   #forThisPlatform(name: string): string | undefined {
-    const match = /^(ios|android):(.+)$/.exec(name);
+    const match = /^(ios|android|web):(.+)$/.exec(name);
     if (!match) return name;
     return match[1] === this.#adapter.platform ? match[2] : undefined;
   }

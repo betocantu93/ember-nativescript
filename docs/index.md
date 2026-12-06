@@ -32,6 +32,9 @@ features:
     details: '@service and getOwner work: services are lazy singletons, registered by name or found with import.meta.glob.'
   - title: Tests without a phone
     details: startApp runs your screens in Node on fake views. Tap, type, open a row, go back, and read the screen as XML.
+  - title: And in a browser
+    details: The same screens on HTML elements, each at its own URL, with the browser's back button as back. For links, demos and previews. Experimental.
+    link: /guide/web
 ---
 
 ## Hello, native

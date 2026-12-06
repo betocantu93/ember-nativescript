@@ -2,5 +2,6 @@ node_modules/
 platforms/
 hooks/
 .ns-vite-build/
+dist-web/
 App_Resources/**/build/
 coverage/

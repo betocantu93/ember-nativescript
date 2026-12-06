@@ -31,6 +31,9 @@ export default defineConfig({
         'src/testing-core': 'src/testing-core.ts',
         'src/vite': 'src/vite.ts',
         'src/vitest': 'src/vitest.ts',
+        'src/web': 'src/web.ts',
+        'src/web-core': 'src/web-core.ts',
+        'src/vite-web': 'src/vite-web.ts',
       },
     },
     rolldownOptions: {

@@ -5,6 +5,7 @@
     "paths": {
       "ember-nativescript": ["../src/index.ts"],
       "ember-nativescript/testing": ["../src/testing.ts"],
+      "ember-nativescript/web": ["../src/web.ts"],
       "ember-nativescript/glint": ["../types/glint.d.ts"]
     }
   }

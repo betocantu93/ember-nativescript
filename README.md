@@ -33,6 +33,10 @@ export default class Home extends Component<{ Args: { nav: Navigator } }> {
 and Pace (`run/`: MapKit, the GPS, animations, navigation) on an iPhone. Android hasn't run yet, nor a release build;
 see [Proven and unverified](#proven-and-unverified).
 
+**In a browser, too (experimental):** the same screens on HTML elements, each at its own URL, with the browser's back
+button as back: `npm run web` in an app from the template. For links, demos and previews; native code needs a
+`__WEB__` branch. See [In a browser](https://betocantu93.github.io/ember-nativescript/guide/web).
+
 ## Start an app
 
 ```bash

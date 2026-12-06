@@ -2,6 +2,7 @@
 // (nativescript-adapter.ts); the other records a tree in memory for tests in Node (fake-adapter.ts).
 
 import type { FrameHost } from './navigator.ts';
+import type { Platform } from './platform.ts';
 
 export type Listener = (data: unknown) => void;
 
@@ -35,8 +36,8 @@ export interface NativeAdapter<View = unknown> {
   hasProperty?(view: View, name: string): boolean;
   /** Whether text children of this view become its `text` property (labels, buttons, text fields). */
   takesText(view: View): boolean;
-  /** Which platform the views are for, for `ios:` and `android:` attributes and the isIOS/isAndroid helpers. */
-  readonly platform?: 'ios' | 'android';
+  /** Which platform the views are for, for `ios:`, `android:` and `web:` attributes and the isIOS/isAndroid helpers. */
+  readonly platform?: Platform;
   /** Puts `child` at `index` among the views `parent` holds. */
   insertChild(parent: View, child: View, index: number): void;
   removeChild(parent: View, child: View): void;

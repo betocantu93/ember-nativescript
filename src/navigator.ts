@@ -16,6 +16,8 @@ import { type NativeRoot, renderNative } from './render.ts';
 
 export interface ShowOptions {
   animated: boolean;
+  /** The screen being shown, for a host that names it (the web host's URL). Native hosts ignore it. */
+  screen?: { component: object; args?: Record<string, unknown>; name: string };
   /** Passed to the host as is: a NativeScript NavigationTransition. */
   transition?: unknown;
   clearHistory: boolean;
@@ -129,6 +131,7 @@ export class Navigator {
       transition: options.transition,
       clearHistory: options.clearHistory ?? false,
       backstackVisible: screen.backstackVisible,
+      screen: { component, args: options.args, name: screen.name },
     });
     return root;
   };

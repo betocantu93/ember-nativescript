@@ -8,7 +8,8 @@ import { NativeDocument, NativeElement } from './dom.ts';
 import { setPlatform } from './platform.ts';
 
 // `renderComponent` checks `into instanceof Element` before clearing its target. Neither Node nor
-// NativeScript has a global Element, so the shim's element class stands in for it.
+// NativeScript has a global Element, so the shim's element class stands in for it. A browser has one: there the check
+// fails, and renderComponent only skips clearing the target, which is a new element anyway.
 const globals = globalThis as { Element?: unknown };
 globals.Element ??= NativeElement;
 

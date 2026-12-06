@@ -7,11 +7,11 @@ export { type FrameHost, type ModalOptions, type NavigateOptions, Navigator, typ
 export { createNativeApp, FrameNavigationHost, type NativeApp, type NativeAppOptions } from './nativescript-app.ts';
 export { NativeScriptAdapter, registerElement } from './nativescript-adapter.ts';
 export { createOwner, type CreateOwnerOptions, type NativeOwner, type ServiceEntry } from './owner.ts';
-export { isAndroid, isIOS, platform } from './platform.ts';
+export { isAndroid, isIOS, isWeb, platform, type Platform } from './platform.ts';
 export { createDocument, type NativeRoot, renderNative } from './render.ts';
 export { bind } from './bind.ts';
 export { nativeView } from './native-view.ts';
 export { default as NativeFrame } from '../components/NativeFrame.gts';
 export { default as NativeList } from '../components/NativeList.gts';
-export { Android, IOS } from '../components/Platform.gts';
+export { Android, IOS, Web } from '../components/Platform.gts';
 export type { NativeAttributes, NativeElementFor, NativeElementTagNameMap, NativeEvent } from '../types/glint.d.ts';

@@ -10,6 +10,8 @@ ember-nativescript is at 0.1. The package and the template are published, and th
 - The packed package installed into a clean copy of the template builds for both platforms and passes Glint, which
   catches wrong attributes there.
 - `ns create --template` with the template, then its tests and both bundles, with the NativeScript CLI 9.1.
+- In a browser, through the [web adapter](/guide/web): the template and the demo in Chromium emulating an iPhone,
+  with typing, navigation, the browser's back and forward, deep links after a reload, modals, tabs and a 360-row list.
 - On an iPhone, under `ns run ios`: Pace's home screen with Core Animation, taps, navigation with a transition, and
   MapKit drawing a route; an error in a `{{nativeView}}` callback reaching the terminal while the screen keeps
   working.
@@ -26,6 +28,7 @@ ember-nativescript is at 0.1. The package and the template are published, and th
   content, and how scrolling feels.
 - **`{{bind}}` on a device**: that the cursor stays put while typing.
 - **On the iPhone**: the GPS in Pace, haptics, and the template app.
+- **The web adapter** in Safari, iOS's browser and Firefox, and with thousands of rows.
 
 ## Known gaps
 
@@ -40,3 +43,5 @@ ember-nativescript is at 0.1. The package and the template are published, and th
 - HMR keeps no state, and there is no error overlay on the device.
 - CSS is NativeScript's subset.
 - Glint: see [rough edges](/guide/types#rough-edges).
+- In the browser: lists don't recycle rows, DockLayout is approximated, pan and pinch don't fire, and native code needs
+  a `__WEB__` branch. See [In a browser](/guide/web#not-there-yet).
