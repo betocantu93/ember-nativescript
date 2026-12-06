@@ -7,10 +7,16 @@
 //   native index is worked out.
 // - Text children of a view that takes text (label, button, textField) become its `text` property.
 //   Text anywhere else has no native counterpart and is dropped (`droppedText` counts it).
-// - Attributes become view properties. Event listeners become view listeners.
+// - Some children go into a property of their parent instead (a page's ActionBar, a label's FormattedString): see
+//   elements.ts.
+// - `ios:` and `android:` attributes only apply on that platform, as in NativeScript's XML.
+// - Attributes become view properties: a static attribute as the string it is, as NativeScript's XML assigns it, and
+//   a dynamic one as its value (an array of items, a Date, an image), the way Vue and React set props.
+// - Event listeners become view listeners.
 // - What a native toolkit can't do (HTML strings, SVG) throws with a message instead of half-working.
 
 import type { Listener, NativeAdapter } from './adapter.ts';
+import { type Slot, slotFor } from './elements.ts';
 
 export const ELEMENT_NODE = 1;
 export const TEXT_NODE = 3;
@@ -167,6 +173,8 @@ export class NativeElement extends NativeParent {
   readonly nodeType = ELEMENT_NODE;
   readonly namespaceURI = HTML_NAMESPACE;
   readonly attributes = new Map<string, string>();
+  /** Values set as properties, as they are: what dynamic attributes such as `items={{this.list}}` assigned. */
+  readonly properties = new Map<string, unknown>();
   readonly view: unknown;
   readonly #listeners = new Map<string, Map<Listener, Listener>>();
   #text: string | undefined;
@@ -178,6 +186,7 @@ export class NativeElement extends NativeParent {
   ) {
     super(document);
     this.view = view === undefined ? document.adapter.createView(localName) : view;
+    if (this.view) exposeViewProperties(this);
   }
 
   get tagName(): string {
@@ -215,14 +224,39 @@ export class NativeElement extends NativeParent {
   }
 
   setAttribute(name: string, value: string): void {
+    const local = this.#forThisPlatform(name);
+    if (local === undefined) return;
+    if (local !== name) return this.setAttribute(local, value);
     const string = String(value);
     this.attributes.set(name, string);
+    this.properties.delete(name);
     if (this.view) this.#adapter.setProperty(this.view, name, string);
   }
 
   removeAttribute(name: string): void {
+    const local = this.#forThisPlatform(name);
+    if (local === undefined) return;
+    if (local !== name) return this.removeAttribute(local);
     this.attributes.delete(name);
+    this.properties.delete(name);
     if (this.view) this.#adapter.setProperty(this.view, name, null);
+  }
+
+  /** Sets a view property to a value as it is. Glimmer does this for dynamic attributes, through `element[name] = value`. */
+  setProperty(name: string, value: unknown): void {
+    const local = this.#forThisPlatform(name);
+    if (local === undefined) return;
+    if (local !== name) return this.setProperty(local, value);
+    if (value === null || value === undefined) {
+      this.attributes.delete(name);
+      this.properties.delete(name);
+    } else {
+      this.properties.set(name, value);
+      if (typeof value === 'object' || typeof value === 'function') this.attributes.delete(name);
+      else this.attributes.set(name, String(value));
+    }
+
+    if (this.view) this.#adapter.setProperty(this.view, name, value ?? null);
   }
 
   // Glimmer only uses namespaced attributes for SVG and xlink.
@@ -275,6 +309,13 @@ export class NativeElement extends NativeParent {
     return unsupported('insertAdjacentHTML (a triple-curly {{{html}}} or htmlSafe string)');
   }
 
+  // `ios:title` is `title` on iOS and nothing on Android, and the other way round.
+  #forThisPlatform(name: string): string | undefined {
+    const match = /^(ios|android):(.+)$/.exec(name);
+    if (!match) return name;
+    return match[1] === this.#adapter.platform ? match[2] : undefined;
+  }
+
   /** Recomputes the text property of a view that takes text from its text children. */
   syncText(): void {
     if (!this.view || !this.#adapter.takesText(this.view)) return;
@@ -297,7 +338,14 @@ export class NativeElement extends NativeParent {
       return;
     }
 
-    if (node instanceof NativeElement && node.view && this.view) {
+    const slot = node instanceof NativeElement ? this.#slotOf(node) : undefined;
+
+    if (slot && this.view && (node as NativeElement).view) {
+      const child = (node as NativeElement).view;
+      if (slot.list)
+        this.#adapter.insertInSlot(this.view, slot.property, child, this.#indexIn(slot, node as NativeElement));
+      else this.#adapter.setSlot(this.view, slot.property, child);
+    } else if (node instanceof NativeElement && node.view && this.view) {
       this.#adapter.insertChild(this.view, node.view, this.#nativeIndexOf(node));
     } else if (node instanceof NativeElement && node.view && !this.view) {
       unsupported(`A <${node.localName}> inside <${this.localName}>, which has no view,`);
@@ -305,22 +353,69 @@ export class NativeElement extends NativeParent {
   }
 
   protected override childRemoving(node: NativeNode): void {
-    if (node instanceof NativeElement && node.view && this.view) {
-      this.#adapter.removeChild(this.view, node.view);
-    }
+    if (!(node instanceof NativeElement) || !node.view || !this.view) return;
+
+    const slot = this.#slotOf(node);
+    if (slot?.list) this.#adapter.removeFromSlot(this.view, slot.property, node.view);
+    else if (slot) this.#adapter.setSlot(this.view, slot.property, null);
+    else this.#adapter.removeChild(this.view, node.view);
   }
 
   protected override childRemoved(node: NativeNode): void {
     if (node instanceof NativeText) this.syncText();
   }
 
+  #slotOf(child: NativeElement): Slot | undefined {
+    return slotFor(this.localName, child.localName);
+  }
+
+  // Where a child view goes among its parent's views: children that went into a slot don't count.
   #nativeIndexOf(target: NativeElement): number {
     let index = 0;
     for (let node = this.firstChild; node && node !== target; node = node.nextSibling) {
-      if (node instanceof NativeElement && node.view) index++;
+      if (node instanceof NativeElement && node.view && !this.#slotOf(node)) index++;
     }
     return index;
   }
+
+  // Where a child goes in a list slot: after the earlier children in the same slot.
+  #indexIn(slot: Slot, target: NativeElement): number {
+    let index = 0;
+    for (let node = this.firstChild; node && node !== target; node = node.nextSibling) {
+      if (node instanceof NativeElement && node.view && this.#slotOf(node)?.property === slot.property) index++;
+    }
+    return index;
+  }
+}
+
+// Glimmer sets a dynamic attribute as a property when `name in element`, and otherwise turns its value into a string
+// for setAttribute. Each element with a view gets a prototype that answers `in` for the properties its view has
+// (adapter.hasProperty) and sends assignments to them to setProperty, so `items={{this.contacts}}` reaches a
+// ListPicker as an array. It's a proxy in the prototype chain rather than around the element, which would break the
+// element's private fields; it only sees names the element itself doesn't have.
+function exposeViewProperties(element: NativeElement): void {
+  const { view } = element;
+  const adapter = element.ownerDocument.adapter;
+  const isViewProperty = (target: object, key: string | symbol): key is string =>
+    typeof key === 'string' && !Reflect.has(target, key) && Boolean(adapter.hasProperty?.(view, key));
+
+  Object.setPrototypeOf(
+    element,
+    new Proxy(NativeElement.prototype, {
+      getPrototypeOf: () => NativeElement.prototype,
+      has: (target, key) => Reflect.has(target, key) || isViewProperty(target, key),
+      get(target, key, receiver) {
+        return receiver === element && isViewProperty(target, key)
+          ? element.properties.get(key)
+          : Reflect.get(target, key, receiver);
+      },
+      set(target, key, value, receiver) {
+        if (receiver !== element || !isViewProperty(target, key)) return Reflect.set(target, key, value, receiver);
+        element.setProperty(key, value);
+        return true;
+      },
+    }),
+  );
 }
 
 export class NativeDocument extends NativeParent {

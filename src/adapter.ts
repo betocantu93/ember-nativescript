@@ -14,13 +14,28 @@ export interface ListBinding {
 export interface NativeAdapter<View = unknown> {
   /** A view for an element's tag, or `null` for tags that have no view (they render nothing natively). */
   createView(tag: string): View | null;
-  /** Sets a property from a template attribute. Values arrive as strings, as NativeScript's XML gives them. */
-  setProperty(view: View, name: string, value: string | null): void;
+  /**
+   * Sets a property from a template attribute: a string for a static attribute, as NativeScript's XML gives it, and the
+   * value itself for a dynamic one. `null` unsets it.
+   */
+  setProperty(view: View, name: string, value: unknown): void;
+  /**
+   * Whether the view has a property by this name. A dynamic attribute for one (`items={{this.list}}`) is set to its
+   * value as is; any other attribute is set as a string, as in NativeScript's XML.
+   */
+  hasProperty?(view: View, name: string): boolean;
   /** Whether text children of this view become its `text` property (labels, buttons, text fields). */
   takesText(view: View): boolean;
+  /** Which platform the views are for, for `ios:` and `android:` attributes and the isIOS/isAndroid helpers. */
+  readonly platform?: 'ios' | 'android';
   /** Puts `child` at `index` among the views `parent` holds. */
   insertChild(parent: View, child: View, index: number): void;
   removeChild(parent: View, child: View): void;
+  /** Puts `child` in a property of `parent` that holds one view (a page's actionBar), or empties it with `null`. */
+  setSlot(parent: View, property: string, child: View | null): void;
+  /** Puts `child` at `index` in a property of `parent` that holds a list (an ActionBar's actionItems). */
+  insertInSlot(parent: View, property: string, child: View, index: number): void;
+  removeFromSlot(parent: View, property: string, child: View): void;
   on(view: View, event: string, listener: Listener): void;
   off(view: View, event: string, listener: Listener): void;
   /**

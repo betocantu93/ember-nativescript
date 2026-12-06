@@ -1,5 +1,11 @@
-export type { Listener, NativeAdapter } from './adapter.ts';
+export type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
 export { NativeDocument, NativeElement } from './dom.ts';
-export { type FrameHost, Navigator } from './navigator.ts';
-export { NativeScriptAdapter } from './nativescript-adapter.ts';
+export { defineElement, type ElementDefinition, type Slot } from './elements.ts';
+export { bindListRows, type ListRows } from './list.ts';
+export { modifier } from './modifier.ts';
+export { type FrameHost, type ModalOptions, type NavigateOptions, Navigator, type ShowOptions } from './navigator.ts';
+export { createNativeApp, FrameNavigationHost, type NativeApp, type NativeAppOptions } from './nativescript-app.ts';
+export { NativeScriptAdapter, registerElement } from './nativescript-adapter.ts';
+export { createOwner, type CreateOwnerOptions, type NativeOwner, type ServiceEntry } from './owner.ts';
+export { isAndroid, isIOS, platform } from './platform.ts';
 export { createDocument, type NativeRoot, renderNative } from './render.ts';

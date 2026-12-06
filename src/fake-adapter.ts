@@ -4,17 +4,69 @@
 
 import type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
 
-const LAYOUTS = new Set(['stackLayout', 'flexboxLayout', 'gridLayout', 'wrapLayout', 'absoluteLayout', 'dockLayout']);
+const LAYOUTS = new Set([
+  'stackLayout',
+  'flexboxLayout',
+  'gridLayout',
+  'wrapLayout',
+  'absoluteLayout',
+  'dockLayout',
+  'rootLayout',
+]);
 const CONTENT_VIEWS = new Set(['page', 'scrollView', 'contentView']);
-const TEXT_VIEWS = new Set(['label', 'button', 'textField', 'textView']);
-// A listView's children are the cells it shows, which only the list itself puts there.
-const LEAF_VIEWS = new Set([...TEXT_VIEWS, 'image', 'switch', 'slider', 'activityIndicator', 'listView']);
+const TEXT_VIEWS = new Set(['label', 'button', 'textField', 'textView', 'span']);
+// A listView's children are the cells it shows, which only the list itself puts there. The rest hold no child views,
+// though some take children into properties (see elements.ts).
+const LEAF_VIEWS = new Set([
+  ...TEXT_VIEWS,
+  'image',
+  'switch',
+  'slider',
+  'activityIndicator',
+  'listView',
+  'actionBar',
+  'actionItem',
+  'navigationButton',
+  'datePicker',
+  'timePicker',
+  'listPicker',
+  'progress',
+  'searchBar',
+  'segmentedBar',
+  'segmentedBarItem',
+  'tabView',
+  'tabViewItem',
+  'webView',
+  'htmlView',
+  'placeholder',
+  'formattedString',
+]);
+// Names that aren't properties of a NativeScript view: what a layout or a stylesheet sets, and `element`, which
+// renderComponent probes (`'element' in into`) to tell a cursor from an element. Fake views have every other property.
+const NOT_PROPERTIES = new Set([
+  'class',
+  'style',
+  'row',
+  'col',
+  'rowSpan',
+  'colSpan',
+  'dock',
+  'left',
+  'top',
+  'order',
+  'element',
+]);
 export const FAKE_TAGS = new Set([...LAYOUTS, ...CONTENT_VIEWS, ...LEAF_VIEWS]);
 
 export class FakeView {
+  /** Properties as strings, for toXML() and assertions. */
   readonly props = new Map<string, string>();
+  /** Properties as they were set. */
+  readonly values = new Map<string, unknown>();
   readonly children: FakeView[] = [];
   readonly listeners = new Map<string, Set<Listener>>();
+  /** Children that went into a property (a page's actionBar, an ActionBar's actionItems). */
+  readonly slots = new Map<string, FakeView | FakeView[]>();
   parent: FakeView | null = null;
   /** For a listView bound to rows: what scrolling and layout do to it. */
   list?: FakeList;
@@ -40,19 +92,31 @@ export class FakeView {
   type(value: string): void {
     const old = this.props.get('text');
     this.props.set('text', value);
+    this.values.set('text', value);
     this.notify('textChange', { propertyName: 'text', value, oldValue: old });
+  }
+
+  /** A slot's content: one view, a list, or nothing. */
+  slot(property: string): FakeView | FakeView[] | undefined {
+    return this.slots.get(property);
+  }
+
+  /** Every view under this one, in slots first and then children. */
+  get descendants(): FakeView[] {
+    const slotted = [...this.slots.values()].flat();
+    return [...slotted, ...this.children];
   }
 
   get listenerCount(): number {
     let count = 0;
     for (const set of this.listeners.values()) count += set.size;
-    for (const child of this.children) count += child.listenerCount;
+    for (const child of this.descendants) count += child.listenerCount;
     return count;
   }
 
   find(predicate: (view: FakeView) => boolean): FakeView | undefined {
     if (predicate(this)) return this;
-    for (const child of this.children) {
+    for (const child of this.descendants) {
       const found = child.find(predicate);
       if (found) return found;
     }
@@ -61,7 +125,7 @@ export class FakeView {
 
   findAll(predicate: (view: FakeView) => boolean, into: FakeView[] = []): FakeView[] {
     if (predicate(this)) into.push(this);
-    for (const child of this.children) child.findAll(predicate, into);
+    for (const child of this.descendants) child.findAll(predicate, into);
     return into;
   }
 
@@ -71,11 +135,17 @@ export class FakeView {
     return found;
   }
 
+  // Slots print the way NativeScript's XML writes a property set to views: <page.actionBar>…</page.actionBar>.
   toXML(indent = ''): string {
     const props = [...this.props].map(([name, value]) => ` ${name}="${value}"`).join('');
-    if (!this.children.length) return `${indent}<${this.tag}${props} />`;
-    const inner = this.children.map((child) => child.toXML(`${indent}  `)).join('\n');
-    return `${indent}<${this.tag}${props}>\n${inner}\n${indent}</${this.tag}>`;
+    const slots = [...this.slots].map(([property, content]) => {
+      const views = [content].flat();
+      const inner = views.map((view) => view.toXML(`${indent}    `)).join('\n');
+      return `${indent}  <${this.tag}.${property}>\n${inner}\n${indent}  </${this.tag}.${property}>`;
+    });
+    const inner = [...slots, ...this.children.map((child) => child.toXML(`${indent}  `))];
+    if (!inner.length) return `${indent}<${this.tag}${props} />`;
+    return `${indent}<${this.tag}${props}>\n${inner.join('\n')}\n${indent}</${this.tag}>`;
   }
 }
 
@@ -161,6 +231,8 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
   /** Every view the adapter made, to check that destroyed screens let go of theirs. */
   readonly created: FakeView[] = [];
 
+  constructor(readonly platform: 'ios' | 'android' = 'ios') {}
+
   createView(tag: string): FakeView | null {
     if (!FAKE_TAGS.has(tag)) return null;
     const view = new FakeView(tag);
@@ -168,9 +240,18 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
     return view;
   }
 
-  setProperty(view: FakeView, name: string, value: string | null): void {
-    if (value === null) view.props.delete(name);
-    else view.props.set(name, value);
+  setProperty(view: FakeView, name: string, value: unknown): void {
+    if (value === null || value === undefined) {
+      view.props.delete(name);
+      view.values.delete(name);
+    } else {
+      view.props.set(name, value instanceof Date ? value.toISOString() : String(value));
+      view.values.set(name, value);
+    }
+  }
+
+  hasProperty(_view: FakeView, name: string): boolean {
+    return !NOT_PROPERTIES.has(name);
   }
 
   takesText(view: FakeView): boolean {
@@ -191,6 +272,35 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
     const index = parent.children.indexOf(child);
     if (index === -1) throw new Error(`<${child.tag}> is not a child of <${parent.tag}>`);
     parent.children.splice(index, 1);
+    child.parent = null;
+  }
+
+  setSlot(parent: FakeView, property: string, child: FakeView | null): void {
+    const current = parent.slots.get(property);
+    if (current && !Array.isArray(current)) current.parent = null;
+    if (!child) {
+      parent.slots.delete(property);
+      return;
+    }
+    if (child.parent) throw new Error(`<${child.tag}> already has a parent`);
+    child.parent = parent;
+    parent.slots.set(property, child);
+  }
+
+  insertInSlot(parent: FakeView, property: string, child: FakeView, index: number): void {
+    if (child.parent) throw new Error(`<${child.tag}> already has a parent`);
+    const list = (parent.slots.get(property) as FakeView[] | undefined) ?? [];
+    list.splice(index, 0, child);
+    parent.slots.set(property, list);
+    child.parent = parent;
+  }
+
+  removeFromSlot(parent: FakeView, property: string, child: FakeView): void {
+    const list = parent.slots.get(property) as FakeView[] | undefined;
+    const index = list?.indexOf(child) ?? -1;
+    if (index === -1) throw new Error(`<${child.tag}> is not in <${parent.tag}>.${property}`);
+    list!.splice(index, 1);
+    if (!list!.length) parent.slots.delete(property);
     child.parent = null;
   }
 

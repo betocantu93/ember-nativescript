@@ -7,9 +7,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import Home from '../components/Home.gts';
 import { NativeComment, NativeDocument, NativeElement, NativeText } from '../src/dom.ts';
-import type { FakeView } from '../src/fake-adapter.ts';
-import { type FrameHost, Navigator } from '../src/navigator.ts';
-import { fire, setup, type } from './helpers.ts';
+import { Navigator } from '../src/navigator.ts';
+import { FakeFrame, fire, setup, type } from './helpers.ts';
 
 const used = new Set<string>();
 const restore: Array<() => void> = [];
@@ -52,10 +51,10 @@ afterAll(() => restore.forEach((undo) => undo()));
 describe('DOM usage', () => {
   it('lists what Glimmer called', async () => {
     const { document } = setup();
-    const stack: FakeView[] = [];
-    const host: FrameHost<FakeView> = { show: (page) => stack.push(page), back: () => stack.pop() };
-    const nav = new Navigator(document, host);
-    nav.push(Home, {}, 'home');
+    const frame = new FakeFrame();
+    const { stack } = frame;
+    const nav = new Navigator(document, frame);
+    nav.navigate(Home, { name: 'home' });
     await renderSettled();
     const home = stack[0]!;
     await fire(home.byId('plus'));
@@ -67,6 +66,8 @@ describe('DOM usage', () => {
     await fire(home.byId('remove-1'));
     await fire(home.byId('open-details'));
     await fire(stack[1]!.byId('back'));
+    await fire(home.byId('rename-button'));
+    await fire(frame.modals[0]!.view.byId('save'));
     await renderSettled();
 
     const list = [...used].sort();

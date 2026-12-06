@@ -1,5 +1,12 @@
-// Templates that use what a native toolkit lacks, for tests/limits.test.ts.
+// Templates for the tests: what a native toolkit lacks (limits.test.ts), and attributes and composite views
+// (elements.test.ts).
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
 import { htmlSafe } from '@ember/template';
+import { on } from '@ember/modifier';
+import { service } from '@ember/service';
+
+import type { Navigator } from '../src/navigator.ts';
 
 const html = htmlSafe('<b>bold</b>');
 
@@ -22,3 +29,80 @@ export const StrayText = <template>
 export const UnknownTag = <template>
   <stackLayout><div><label>Inside a div</label></div></stackLayout>
 </template>;
+
+/** The last instance of each stateful fixture, so a test can change its state. */
+export const instances: { form?: Form; composite?: Composite } = {};
+
+// Dynamic attributes as values, static ones as strings, and attributes for one platform.
+export class Form extends Component {
+  constructor(owner: object, args: object) {
+    super(owner as never, args);
+    instances.form = this;
+  }
+
+  @tracked fruits = ['Apple', 'Banana'];
+  @tracked selected = 1;
+  @tracked on = true;
+  date = new Date('2026-01-02T00:00:00.000Z');
+
+  <template>
+    <stackLayout>
+      <listPicker id='picker' items={{this.fruits}} selectedIndex={{this.selected}} />
+      <datePicker id='date' date={{this.date}} />
+      <switch id='switch' checked={{this.on}} />
+      <label id='static' text='5' />
+      <label id='platform' ios:text='iPhone' android:text='Android' />
+    </stackLayout>
+  </template>
+}
+
+// Children that go into properties of their parent: a page's ActionBar and its items, a label's FormattedString and
+// its spans, a SegmentedBar's and a TabView's items.
+export class Composite extends Component {
+  constructor(owner: object, args: object) {
+    super(owner as never, args);
+    instances.composite = this;
+  }
+
+  @tracked editing = false;
+  @tracked segments = ['Day', 'Week'];
+
+  <template>
+    <actionBar id='bar' title='Inbox'>
+      <navigationButton id='nav' text='Back' />
+      {{#if this.editing}}
+        <actionItem id='done' text='Done' />
+      {{/if}}
+      <actionItem id='compose' text='Compose' ios.position='right' />
+    </actionBar>
+    <stackLayout id='body'>
+      <label id='rich'><formattedString><span text='Bold ' fontWeight='bold' /><span
+          >plain</span></formattedString></label>
+      <segmentedBar id='segments'>
+        {{#each this.segments as |segment|}}
+          <segmentedBarItem title={{segment}} />
+        {{/each}}
+      </segmentedBar>
+      <tabView id='tabs'>
+        <tabViewItem title='One'><label>First</label></tabViewItem>
+        <tabViewItem title='Two'><label>Second</label></tabViewItem>
+      </tabView>
+    </stackLayout>
+  </template>
+}
+
+/** A screen that reaches the navigator as a service instead of through @nav. */
+export class Where extends Component {
+  @service declare navigator: Navigator;
+
+  next = (): void => {
+    this.navigator.navigate(Where, { name: `where-${this.navigator.depth + 1}` });
+  };
+
+  <template>
+    <stackLayout>
+      <label id='where'>{{this.navigator.current}} of {{this.navigator.depth}}</label>
+      <button id='next' {{on 'tap' this.next}}>Next</button>
+    </stackLayout>
+  </template>
+}

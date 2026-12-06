@@ -8,6 +8,9 @@ interface Signature {
 }
 
 <template>
+  <actionBar title={{@title}}>
+    <navigationButton text='Back' {{on 'tap' @nav.back}} />
+  </actionBar>
   <stackLayout id='details' class='card'>
     <label id='details-title' class='h1'>{{@title}}</label>
     <label id='depth'>Screen {{@nav.depth}}</label>

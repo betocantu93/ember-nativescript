@@ -5,6 +5,7 @@ import { renderComponent } from '@ember/renderer';
 
 import type { NativeAdapter } from './adapter.ts';
 import { NativeDocument, NativeElement } from './dom.ts';
+import { setPlatform } from './platform.ts';
 
 // `renderComponent` checks `into instanceof Element` before clearing its target. Neither Node nor
 // NativeScript has a global Element, so the shim's element class stands in for it.
@@ -27,6 +28,7 @@ export interface RenderNativeOptions {
 }
 
 export function createDocument(adapter: NativeAdapter): NativeDocument {
+  setPlatform(adapter.platform);
   return new NativeDocument(adapter);
 }
 

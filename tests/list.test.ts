@@ -31,7 +31,6 @@ describe('NativeList', () => {
     const listView = root.view.byId('contact-list');
     const list = listView.list!;
     expect(list.count).toBe(1000);
-    expect(listView.props.get('row')).toBe('2');
     // Like a ListView, nothing is shown until the platform lays the list out.
     expect(listView.children).toEqual([]);
 

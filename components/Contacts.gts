@@ -48,13 +48,9 @@ export default class Contacts extends Component<Signature> {
   };
 
   <template>
-    <gridLayout id='contacts' rows='auto, auto, *'>
-      <label row='0' class='h1'>Contacts</label>
-      <flexboxLayout row='1'>
-        <button id='reverse' {{on 'tap' this.reverse}}>Reverse</button>
-        <button id='back' {{on 'tap' @nav.back}}>Back</button>
-      </flexboxLayout>
-      <NativeList id='contact-list' row='2' @items={{this.contacts}} @row={{ContactRow}} />
-    </gridLayout>
+    <actionBar title='Contacts'>
+      <actionItem id='reverse' text='Reverse' ios.position='right' {{on 'tap' this.reverse}} />
+    </actionBar>
+    <NativeList id='contact-list' @items={{this.contacts}} @row={{ContactRow}} />
   </template>
 }
