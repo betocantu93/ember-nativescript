@@ -4,9 +4,10 @@
   "description": "Ember components rendering real native views on iOS and Android, through NativeScript.",
   "license": "MIT",
   "type": "module",
+  "homepage": "https://github.com/betocantu93/ember-nativescript#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/betocantu93/ember-native.git"
+    "url": "git+https://github.com/betocantu93/ember-nativescript.git"
   },
   "keywords": [
     "ember",
