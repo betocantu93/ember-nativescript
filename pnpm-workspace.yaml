@@ -1,2 +1,9 @@
 packages:
   - app
+
+# Install scripts pnpm may run: @nativescript/core installs the NativeScript CLI's hooks, esbuild and
+# @parcel/watcher fetch their native binaries.
+onlyBuiltDependencies:
+  - '@nativescript/core'
+  - '@parcel/watcher'
+  - esbuild
