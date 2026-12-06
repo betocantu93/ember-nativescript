@@ -8,7 +8,7 @@
     "strict": true,
     "skipLibCheck": true,
     "experimentalDecorators": true,
-    "types": ["ember-source/types"],
+    "types": ["ember-source/types", "node"],
     "lib": ["ES2023", "DOM"]
   },
   "include": ["src/**/*.ts"]

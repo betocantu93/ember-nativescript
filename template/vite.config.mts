@@ -1,6 +1,5 @@
-// NativeScript's TypeScript Vite config, plus vite-plugin-ember-gts so .gts components compile.
-import { typescriptConfig } from '@nativescript/vite/typescript';
-import ember from 'vite-plugin-ember-gts';
-import { defineConfig, mergeConfig } from 'vite';
+// NativeScript's TypeScript config with .gts components, and Ember kept out of the HMR vendor bundle.
+import { defineConfig } from 'vite';
+import { emberConfig } from 'ember-nativescript/vite';
 
-export default defineConfig(({ mode }) => mergeConfig(typescriptConfig({ mode }), { plugins: [ember()] }));
+export default defineConfig(({ mode }) => emberConfig({ mode }));

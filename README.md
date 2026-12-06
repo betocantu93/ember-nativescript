@@ -56,6 +56,18 @@ import Session from './services/session.ts';
 createNativeApp({ main: Home, services: { session: Session } });
 ```
 
+```ts
+// vite.config.mts
+import { defineConfig } from 'vite';
+import { emberConfig } from 'ember-nativescript/vite';
+
+export default defineConfig(({ mode }) => emberConfig({ mode }));
+```
+
+`emberConfig` is NativeScript's TypeScript config with vite-plugin-ember-gts, and keeps Ember out of the vendor bundle
+that `ns run` (HMR) pre-bundles with esbuild: ember-source has no root entry, and `@ember/*` and `@glimmer/*` only
+resolve through the plugin, so Ember and the packages that build on it are served module by module instead.
+
 `createNativeApp` makes an owner, a NativeScript `Frame` and a `Navigator`, registers the navigator as the
 `navigator` service, and shows `main` as the first screen. Services are singletons looked up lazily, as in an Ember
 app; `modules` takes an `import.meta.glob('./services/**/*.ts', { eager: true })` instead.

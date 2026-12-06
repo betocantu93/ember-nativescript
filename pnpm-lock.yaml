@@ -20,6 +20,12 @@ importers:
       '@nativescript/core':
         specifier: 9.1.4
         version: 9.1.4
+      '@nativescript/vite':
+        specifier: 8.0.24
+        version: 8.0.24(@types/node@22.20.7)(typescript@5.9.3)
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
       ember-source:
         specifier: ~7.4.2
         version: 7.4.2(@glimmer/component@2.2.1)
@@ -34,13 +40,13 @@ importers:
         version: 5.9.3
       vite:
         specifier: ^8.3.0
-        version: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+        version: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
       vite-plugin-ember-gts:
         specifier: ^0.1.0
-        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
+        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
       vitest:
         specifier: 5.1.1
-        version: 5.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
+        version: 5.1.1(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
 
   app:
     dependencies:
@@ -68,16 +74,16 @@ importers:
         version: 9.0.3
       '@nativescript/vite':
         specifier: 8.0.24
-        version: 8.0.24(typescript@5.9.3)
+        version: 8.0.24(@types/node@22.20.7)(typescript@5.9.3)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
       vite:
         specifier: ^8.3.0
-        version: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+        version: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
       vite-plugin-ember-gts:
         specifier: ^0.1.0
-        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
+        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
 
 packages:
 
@@ -855,6 +861,9 @@ packages:
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
+
+  '@types/node@22.20.7':
+    resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
 
   '@valor/nativescript-websockets@2.0.4':
     resolution: {integrity: sha512-/HMo27DVH2ch0lNE3Cz64Db8U5NEonH+iCE+b3P0L0+6PamXMAuqphpqgAsMIaTxVUBXiZAHbLWEboJJBEn+9w==}
@@ -1635,6 +1644,9 @@ packages:
   underscore.string@3.3.6:
     resolution: {integrity: sha512-VoC83HWXmCrF6rgkyxS9GHv8W9Q5nhMKho+OadDJGzL2oDYbYEppBaCMH6pFlwLeqj2QS+hhkw2kpXkSdD1JxQ==}
 
+  undici-types@6.21.0:
+    resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+
   unicode-canonical-property-names-ecmascript@2.0.1:
     resolution: {integrity: sha512-dA8WbNeb2a6oQzAQ55YlT5vQAWGV9WXOsi3SskE3bcCdM0P4SDd+24zS/OCacdRq5BkdsRj9q3Pg6YyQoxIGqg==}
     engines: {node: '>=4'}
@@ -2240,7 +2252,7 @@ snapshots:
 
   '@nativescript/ios@9.0.3': {}
 
-  '@nativescript/vite@8.0.24(typescript@5.9.3)':
+  '@nativescript/vite@8.0.24(@types/node@22.20.7)(typescript@5.9.3)':
     dependencies:
       '@babel/core': 7.29.17
       '@babel/generator': 7.29.17
@@ -2257,8 +2269,8 @@ snapshots:
       esbuild: 0.27.7
       minimist: 1.2.8
       sass: 1.108.2
-      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
-      vite-plugin-static-copy: 4.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
+      vite-plugin-static-copy: 4.1.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
       ws: 8.23.1
     optionalDependencies:
       typescript: 5.9.3
@@ -2497,16 +2509,20 @@ snapshots:
 
   '@types/estree@1.0.11': {}
 
+  '@types/node@22.20.7':
+    dependencies:
+      undici-types: 6.21.0
+
   '@valor/nativescript-websockets@2.0.4': {}
 
-  '@vitest/mocker@5.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))':
+  '@vitest/mocker@5.1.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.1
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
 
   '@vitest/spy@5.1.1': {}
 
@@ -3273,6 +3289,8 @@ snapshots:
       sprintf-js: 1.1.3
       util-deprecate: 1.0.2
 
+  undici-types@6.21.0: {}
+
   unicode-canonical-property-names-ecmascript@2.0.1: {}
 
   unicode-match-property-ecmascript@2.0.0:
@@ -3292,7 +3310,7 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  vite-plugin-ember-gts@0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2)):
+  vite-plugin-ember-gts@0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)):
     dependencies:
       '@babel/core': 7.29.17
       '@babel/plugin-transform-typescript': 7.29.17(@babel/core@7.29.17)
@@ -3300,19 +3318,19 @@ snapshots:
       content-tag: 4.3.0
       decorator-transforms: 2.4.0(@babel/core@7.29.17)
       ember-source: 7.4.2(@glimmer/component@2.2.1)
-      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
     transitivePeerDependencies:
       - supports-color
 
-  vite-plugin-static-copy@4.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2)):
+  vite-plugin-static-copy@4.1.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)):
     dependencies:
       chokidar: 3.6.0
       p-map: 7.1.2
       picocolors: 1.1.1
       tinyglobby: 0.2.17
-      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
 
-  vite@8.4.1(esbuild@0.27.7)(sass@1.108.2):
+  vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -3320,15 +3338,16 @@ snapshots:
       rolldown: 1.3.4
       tinyglobby: 0.2.17
     optionalDependencies:
+      '@types/node': 22.20.7
       esbuild: 0.27.7
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
       sass: 1.108.2
 
-  vitest@5.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2)):
+  vitest@5.1.1(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
+      '@vitest/mocker': 5.1.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -3339,8 +3358,10 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.0
       tinyglobby: 0.2.17
-      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
       why-is-node-running: 3.2.1
+    optionalDependencies:
+      '@types/node': 22.20.7
     transitivePeerDependencies:
       - msw
 

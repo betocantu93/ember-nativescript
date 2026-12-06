@@ -3,7 +3,16 @@
 import ember from 'vite-plugin-ember-gts';
 import { defineConfig } from 'vite';
 
-const external = [/^@ember\//, /^@glimmer\//, /^@nativescript\//, /^ember-source/, /^@glint\//];
+const external = [
+  /^@ember\//,
+  /^@glimmer\//,
+  /^@nativescript\//,
+  /^ember-source/,
+  /^@glint\//,
+  /^node:/,
+  /^vite$/,
+  /^vite-plugin-ember-gts/,
+];
 
 export default defineConfig({
   plugins: [ember()],
@@ -18,6 +27,7 @@ export default defineConfig({
       entry: {
         'src/index': 'src/index.ts',
         'src/fake-adapter': 'src/fake-adapter.ts',
+        'src/vite': 'src/vite.ts',
       },
     },
     rolldownOptions: {
