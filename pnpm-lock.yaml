@@ -24,9 +24,6 @@ importers:
       '@glint/template':
         specifier: 1.11.1
         version: 1.11.1
-      inertia-ember:
-        specifier: 0.1.0-beta.5
-        version: 0.1.0-beta.5(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
       prettier:
         specifier: ^3.6.2
         version: 3.10.2
@@ -39,6 +36,9 @@ importers:
       vite:
         specifier: ^8.3.0
         version: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+      vite-plugin-ember-gts:
+        specifier: ^0.1.0
+        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
       vitest:
         specifier: 5.1.1
         version: 5.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
@@ -70,15 +70,15 @@ importers:
       '@nativescript/vite':
         specifier: 8.0.24
         version: 8.0.24(typescript@5.9.3)
-      inertia-ember:
-        specifier: 0.1.0-beta.5
-        version: 0.1.0-beta.5(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
       typescript:
         specifier: 5.9.3
         version: 5.9.3
       vite:
         specifier: ^8.3.0
         version: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+      vite-plugin-ember-gts:
+        specifier: ^0.1.0
+        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2))
 
 packages:
 
@@ -430,14 +430,6 @@ packages:
 
   '@glint/template@1.11.1':
     resolution: {integrity: sha512-E6jqIzkgeM0wq0dRHstf0UXx68DSmK+xozh0E6JsorHLdcu+1tDW7T+Espun2zeWjBQxnUH0F6Hn7IF3CmmyGg==}
-
-  '@inertiajs/core@3.11.0':
-    resolution: {integrity: sha512-YDqkKHsTiDUKofVzE3p6IduuU1u0ZwmheSpk2AZP6Eig3ZwhTlchDiLbUhFUCd138naqlhjRh2rTxIXeKrnmOQ==}
-    peerDependencies:
-      axios: ^1.15.2
-    peerDependenciesMeta:
-      axios:
-        optional: true
 
   '@isaacs/cliui@8.0.2':
     resolution: {integrity: sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==}
@@ -850,17 +842,8 @@ packages:
       rollup:
         optional: true
 
-  '@simple-dom/document@1.4.0':
-    resolution: {integrity: sha512-/RUeVH4kuD3rzo5/91+h4Z1meLSLP66eXqpVAw/4aZmYozkeqUkMprq0znL4psX/adEed5cBgiNJcfMz/eKZLg==}
-
   '@simple-dom/interface@1.4.0':
     resolution: {integrity: sha512-l5qumKFWU0S+4ZzMaLXFU8tQZsicHEMEyAxI5kDFGhJsRqDwe0a7/iPA/GdxlGyDKseQQAgIz5kzU7eXTrlSpA==}
-
-  '@simple-dom/serializer@1.4.0':
-    resolution: {integrity: sha512-mI1yRahsVs8atXLiQksineDsFEFqeG7RHwnnBTDOK6inbzl4tZQgjR+Z7edjgIJq5j5RhZvwPI6EuCji9B3eQw==}
-
-  '@simple-dom/void-map@1.4.0':
-    resolution: {integrity: sha512-VDhLEyVCbuhOBBgHol9ShzIv9O8UCzdXeH4FoXu2DOcu/nnvTjLTck+BgXsCLv5ynDiUdoqsREEVFnoyPpFKVw==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -1144,9 +1127,6 @@ packages:
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
 
-  es-toolkit@1.53.2:
-    resolution: {integrity: sha512-iUqZ+NlwH4jUgRmXZUxFBsV/9762TQEa1O4IXLFBmDEjVHScBytKuseX23I0+v9ShZ5MYxEx6WKNzm6IPnex8g==}
-
   esbuild@0.27.7:
     resolution: {integrity: sha512-IxpibTjyVnmrIQo5aqNpCgoACA/dTKLTlhMHihVHhdkxKyPO1uBBthumT0rdHmcsk9uMonIWS0m4FljWzILh3w==}
     engines: {node: '>=18'}
@@ -1223,13 +1203,6 @@ packages:
   import-meta-resolve@4.2.0:
     resolution: {integrity: sha512-Iqv2fzaTQN28s/FwZAoFq0ZSs/7hMAHJVX+w8PZl3cY19Pxk6jFFalxQoIfW2826i/fDLXv8IiEZRIT0lDuWcg==}
 
-  inertia-ember@0.1.0-beta.5:
-    resolution: {integrity: sha512-0+8lm9waedP9E3f+Q4YccqOk4fY2tHd3TuRNO8UF08aPg9uAfcT2Czbavd7KFX3j4N68ARV0WvghNOlWy+pDow==}
-    peerDependencies:
-      '@glimmer/component': ^2.0.0
-      ember-source: '>=7.0.0'
-      vite: '>=7.0.0'
-
   inflection@2.0.1:
     resolution: {integrity: sha512-wzkZHqpb4eGrOKBl34xy3umnYHx8Si5R1U4fwmdxLo5gdH6mEK8gclckTj/qWqy4Je0bsDYe/qazZYuO7xe3XQ==}
     engines: {node: '>=14.0.0'}
@@ -1282,14 +1255,6 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
-
-  laravel-precognition@2.1.1:
-    resolution: {integrity: sha512-Wg05+puJ5qiNsE8rdO5JmSiqQ2xcEf7442AIZiDhZg1JyPOePv5SSCu0fO7z7LqmJcPMxNNuOIcZd6UatEmYug==}
-    peerDependencies:
-      axios: ^1.4.0
-    peerDependenciesMeta:
-      axios:
-        optional: true
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -1695,6 +1660,12 @@ packages:
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
+
+  vite-plugin-ember-gts@0.1.0:
+    resolution: {integrity: sha512-PpNhZuUJQnZVIoVkc4EVe44EJfSZXBg17Y9b2tEpxm7UlPLsOeGtkDtJf5OxHxTZCRUF0W8DQs/qZjA7pwSxhQ==}
+    peerDependencies:
+      ember-source: '>=7.0.0'
+      vite: '>=7.0.0'
 
   vite-plugin-static-copy@4.1.1:
     resolution: {integrity: sha512-GrlA8YklrAfSyxJ4M3fdQLOo9oNkp56IM9FYgX/WtEgeIFkPwhu4wzpufBCIuNKCa6Fn77FkRdYxkHqV0FwjAw==}
@@ -2213,12 +2184,6 @@ snapshots:
 
   '@glint/template@1.11.1': {}
 
-  '@inertiajs/core@3.11.0':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      es-toolkit: 1.53.2
-      laravel-precognition: 2.1.1
-
   '@isaacs/cliui@8.0.2':
     dependencies:
       string-width: 5.1.2
@@ -2517,17 +2482,7 @@ snapshots:
       estree-walker: 2.0.2
       picomatch: 4.0.7
 
-  '@simple-dom/document@1.4.0':
-    dependencies:
-      '@simple-dom/interface': 1.4.0
-
   '@simple-dom/interface@1.4.0': {}
-
-  '@simple-dom/serializer@1.4.0':
-    dependencies:
-      '@simple-dom/interface': 1.4.0
-
-  '@simple-dom/void-map@1.4.0': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:
@@ -2830,8 +2785,6 @@ snapshots:
 
   es-module-lexer@2.3.2: {}
 
-  es-toolkit@1.53.2: {}
-
   esbuild@0.27.7:
     optionalDependencies:
       '@esbuild/aix-ppc64': 0.27.7
@@ -2921,27 +2874,6 @@ snapshots:
 
   import-meta-resolve@4.2.0: {}
 
-  inertia-ember@0.1.0-beta.5(@glimmer/component@2.2.1)(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2)):
-    dependencies:
-      '@babel/core': 7.29.17
-      '@babel/plugin-transform-typescript': 7.29.17(@babel/core@7.29.17)
-      '@glimmer/component': 2.2.1
-      '@glint/template': 1.11.1
-      '@inertiajs/core': 3.11.0
-      '@simple-dom/document': 1.4.0
-      '@simple-dom/serializer': 1.4.0
-      '@simple-dom/void-map': 1.4.0
-      babel-plugin-ember-template-compilation: 4.0.2
-      content-tag: 4.3.0
-      decorator-transforms: 2.4.0(@babel/core@7.29.17)
-      ember-source: 7.4.2(@glimmer/component@2.2.1)
-      es-toolkit: 1.53.2
-      laravel-precognition: 2.1.1
-      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
-    transitivePeerDependencies:
-      - axios
-      - supports-color
-
   inflection@2.0.1: {}
 
   inflight@1.0.6:
@@ -2982,10 +2914,6 @@ snapshots:
   jsesc@3.1.0: {}
 
   json5@2.2.3: {}
-
-  laravel-precognition@2.1.1:
-    dependencies:
-      es-toolkit: 1.53.2
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -3364,6 +3292,18 @@ snapshots:
       picocolors: 1.1.1
 
   util-deprecate@1.0.2: {}
+
+  vite-plugin-ember-gts@0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2)):
+    dependencies:
+      '@babel/core': 7.29.17
+      '@babel/plugin-transform-typescript': 7.29.17(@babel/core@7.29.17)
+      babel-plugin-ember-template-compilation: 4.0.2
+      content-tag: 4.3.0
+      decorator-transforms: 2.4.0(@babel/core@7.29.17)
+      ember-source: 7.4.2(@glimmer/component@2.2.1)
+      vite: 8.4.1(esbuild@0.27.7)(sass@1.108.2)
+    transitivePeerDependencies:
+      - supports-color
 
   vite-plugin-static-copy@4.1.1(vite@8.4.1(esbuild@0.27.7)(sass@1.108.2)):
     dependencies:

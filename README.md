@@ -32,7 +32,7 @@ pnpm test
 pnpm typecheck
 ```
 
-The tests render the .gts components (compiled by the Vite plugin from inertia-ember, used only to compile .gts; nothing here depends on Inertia) into the fake adapter and assert the
+The tests render the .gts components (compiled by vite-plugin-ember-gts) into the fake adapter and assert the
 native tree itself: the XML it would be in a NativeScript page, taps and typing through native-style events, `{{#if}}`
 adding and removing views, keyed `{{#each}}` moving the same view objects when rows reorder, two-screen navigation,
 and that destroying a render leaves no views and no listeners behind. They run in Node with no `window` or `document`
@@ -128,7 +128,7 @@ Known gaps:
 ## Proven and unverified
 
 Proven here: Ember 7.4 and Glimmer render, update and tear down a non-DOM tree through public API only; the shim is
-about 360 lines; .gts components compile with inertia-ember's Vite plugin both for the tests and for the NativeScript
+about 360 lines; .gts components compile with vite-plugin-ember-gts both for the tests and for the NativeScript
 bundle; `vite build` with @nativescript/vite produces Android and iOS bundles that include the app entry, the compiled
 templates and Ember.
 

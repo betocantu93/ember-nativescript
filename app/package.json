@@ -17,8 +17,8 @@
     "@nativescript/android": "~9.0.0",
     "@nativescript/ios": "~9.0.0",
     "@nativescript/vite": "8.0.24",
-    "inertia-ember": "0.1.0-beta.5",
     "typescript": "5.9.3",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "vite-plugin-ember-gts": "^0.1.0"
   }
 }
