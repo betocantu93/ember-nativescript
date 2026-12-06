@@ -27,7 +27,7 @@ export const DOCUMENT_FRAGMENT_NODE = 11;
 export const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
 const unsupported = (what: string): never => {
-  throw new Error(`[ember-native] ${what} has no native counterpart.`);
+  throw new Error(`[ember-nativescript] ${what} has no native counterpart.`);
 };
 
 export abstract class NativeNode {
@@ -70,7 +70,7 @@ abstract class NativeParent extends NativeNode {
     }
 
     if (reference && reference.parentNode !== this) {
-      throw new Error('[ember-native] insertBefore: the reference node is not a child of this node.');
+      throw new Error('[ember-nativescript] insertBefore: the reference node is not a child of this node.');
     }
 
     node.parentNode?.removeChild(node);
@@ -90,7 +90,7 @@ abstract class NativeParent extends NativeNode {
 
   removeChild<T extends NativeNode>(node: T): T {
     if (node.parentNode !== this) {
-      throw new Error('[ember-native] removeChild: the node is not a child of this node.');
+      throw new Error('[ember-nativescript] removeChild: the node is not a child of this node.');
     }
 
     this.childRemoving(node);

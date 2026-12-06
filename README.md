@@ -1,69 +1,42 @@
-# Ember Native
+# ember-nativescript
 
-Can Ember render real native views, the way React Native or NativeScript-Vue do, rather than a WebView? This spike
-says yes for the rendering core: Ember 7.4's public `renderComponent` takes the document to build with, so a small
-DOM whose elements are native views is enough for Glimmer to build, update and tear down a native tree.
+Ember components that render real native views on iOS and Android, through NativeScript, the way NativeScript-Vue
+and React NativeScript do. No WebView: Ember 7.4's public `renderComponent` takes the document to build with, so a
+small DOM whose elements are NativeScript views is enough for Glimmer to build, update and tear down a native tree.
 
+```gts
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
+import { on } from '@ember/modifier';
+import { bind, type Navigator } from 'ember-nativescript';
+
+export default class Home extends Component<{ Args: { nav: Navigator } }> {
+  @tracked name = 'Ember';
+
+  about = () => this.args.nav.navigate(About, { args: { name: this.name } });
+
+  <template>
+    <actionBar title='Hello' />
+    <stackLayout padding='16'>
+      <label text='Hello, {{this.name}}' class='title' />
+      <textField hint='Your name' {{bind this 'name'}} />
+      <button {{on 'tap' this.about}}>About</button>
+    </stackLayout>
+  </template>
+}
 ```
-  src/
-    adapter.ts               the interface a toolkit implements (create a view, set a property, fill a slot, listen…)
-    dom.ts                   the DOM Glimmer needs, mirrored onto views through an adapter
-    elements.ts              which children go into a property of their parent (page.actionBar, label.formattedText)
-    render.ts                renderNative(): renderComponent into a root view
-    navigator.ts             screens and modals, the way NativeScript-Vue's navigateTo and showModal work
-    owner.ts                 an owner for @service and getOwner, without @ember/application
-    platform.ts              isIOS(), isAndroid()
-    nativescript-app.ts      createNativeApp(): owner, Frame, navigator service, first screen
-    list.ts                  rows for a ListView: one render per cell, updated in place when the cell is recycled
-    modifier.ts              a modifier from a function, on Ember's public modifier manager API
-    fake-adapter.ts          in-memory views for tests in Node; prints the tree as XML
-    nativescript-adapter.ts  the real adapter on @nativescript/core (typechecked, not run here)
-    index.ts
-  components/                Counter, TodoList, Home, Details, Rename, NativeList, Contacts (.gts)
-  tests/                     vitest, against the fake adapter
-  app/                       a NativeScript app on @nativescript/vite that boots Home on a device
-```
 
-## Run the tests
+**Status:** everything below is tested in Node against an in-memory toolkit, typechecked against @nativescript/core,
+and bundles for both platforms with @nativescript/vite. **Nothing has run on a device or simulator yet**; see
+[Proven and unverified](#proven-and-unverified).
+
+## Start an app
+
+`template/` is an app with a screen, a second one, a service and Glint set up. Until it is published on its own, copy
+it, then add the native resources every NativeScript app has:
 
 ```bash
-pnpm install
-```
-
-```bash
-pnpm test
-```
-
-```bash
-pnpm typecheck
-```
-
-The tests render the .gts components (compiled by vite-plugin-ember-gts) into the fake adapter and assert the
-native tree itself: the XML it would be in a NativeScript page, taps and typing through native-style events, `{{#if}}`
-adding and removing views, keyed `{{#each}}` moving the same view objects when rows reorder, two-screen navigation,
-and that destroying a render leaves no views and no listeners behind. They run in Node with no `window` or `document`
-global, which is also the situation on a device.
-
-## Build and run the app
-
-The app bundles with Vite here; running it needs a machine with the platform SDKs.
-
-```bash
-cd app
-```
-
-```bash
-npx vite build -- --env.android
-```
-
-That writes `.ns-vite-build/` (bundle.mjs with the app and the compiled templates, vendor.mjs with Ember and
-@nativescript/core). `-- --env.ios` builds for iOS.
-
-On a Mac with Xcode, or with the Android SDK, install the CLI and add the native resources a new app gets from its
-template (this spike doesn't commit them):
-
-```bash
-npm install -g nativescript
+cp -r template my-app && cd my-app && pnpm install
 ```
 
 ```bash
@@ -71,21 +44,13 @@ ns create resources --template @nativescript/template-blank-ts && cp -r resource
 ```
 
 ```bash
-ns run ios
+pnpm ios
 ```
-
-```bash
-ns run android
-```
-
-`ns debug ios` / `ns debug android` start the Vite dev server with HMR.
-
-## Writing an app
 
 ```ts
-// app/src/app.ts
-import { createNativeApp } from 'ember-native';
-import Home from './Home.gts';
+// src/app.ts
+import { createNativeApp } from 'ember-nativescript';
+import Home from './components/Home.gts';
 import Session from './services/session.ts';
 
 createNativeApp({ main: Home, services: { session: Session } });
@@ -95,22 +60,74 @@ createNativeApp({ main: Home, services: { session: Session } });
 `navigator` service, and shows `main` as the first screen. Services are singletons looked up lazily, as in an Ember
 app; `modules` takes an `import.meta.glob('./services/**/*.ts', { eager: true })` instead.
 
-### Properties
+## Templates
 
-A dynamic value reaches the view as it is: `items={{this.colors}}` gives a ListPicker the array, `date={{this.when}}`
-a DatePicker the `Date`, `checked={{this.on}}` a Switch the boolean. Each element answers `'items' in element` from
-its view, which is how Glimmer decides to set a property rather than an attribute. A static attribute
-(`text='Hello'`, `columns='*, auto'`) is a string, as NativeScript's XML gives it. Dotted names set a nested
-property (`ios.position='right'`).
+### Elements and properties
+
+Every NativeScript core view is a tag: `stackLayout`, `gridLayout`, `flexboxLayout`, `label`, `textField`, `image`,
+`listView`, `datePicker`, `webView`, `tabView`… A dynamic value reaches the view as it is: `items={{this.colors}}`
+gives a ListPicker the array, `date={{this.when}}` a DatePicker the `Date`. A static attribute is a string, as
+NativeScript's XML gives it, and the property converts it: `isEnabled='false'`, `columns='*, auto'`, `color='red'`.
+Dotted names set a nested property (`ios.position='right'`).
+
+### Types for every tag (Glint)
+
+```ts
+// src/types.d.ts
+import 'ember-nativescript/glint';
+```
+
+Attributes are typed from @nativescript/core's own classes, so the checker knows every settable property of every
+view, and what a static string may say:
+
+```gts
+<listPicker items={{1}} />          {{! error: any[] | ItemsSource expected }}
+<button isEnabled='maybe' />        {{! error: boolean | 'true' | 'false' expected }}
+<stackLayout notAProperty='x' />    {{! error: not a property of StackLayout }}
+<button {{on 'tap' this.onTap}} />  {{! onTap gets TapGestureEventData & { currentTarget } }}
+```
+
+Events are typed with their real data (`textChange` has a string `value`, `swipe` a `direction`, `itemTap` an
+`index`), and `event.currentTarget` is the element, at runtime too. `{{bind}}` checks the field exists, and
+`{{nativeView}}` hands over the view typed by tag. A plugin's view is added with
+`declare module 'ember-nativescript/glint' { interface NativeElementTagNameMap { pager: Pager } }`.
+
+### Two-way binding
+
+```gts
+<textField {{bind this 'name'}} />
+<switch {{bind this.settings 'notifications'}} />
+<slider {{bind this 'volume'}} />
+<datePicker {{bind this 'when'}} />
+```
+
+Like `v-model`: the view follows the tracked field, and the field follows the user (`textChange`, `checkedChange`,
+`valueChange`…). `property=` picks another property.
+
+### The native view
+
+```gts
+<stackLayout {{nativeView this.fadeIn}} />
+```
+
+```ts
+fadeIn = (view: StackLayout) => {
+  view.opacity = 0;
+  view.animate({ opacity: 1, duration: 300 });
+};
+```
+
+For animations, focus, scrolling to a position, a plugin's API. If the function returns another one, that runs when
+the element goes away.
 
 ### Platforms
 
-`ios:text='Tap'` and `android:text='Press'` set the property only on that platform, as in NativeScript's XML. In
-code, `isIOS()`, `isAndroid()` and `platform()` from `ember-native`.
+`ios:text='Tap'` and `android:text='Press'` set a property on one platform only. `<IOS>…</IOS>` and
+`<Android>…</Android>` render their block on one platform only. In code, `isIOS()`, `isAndroid()` and `platform()`.
 
 ### Children that go into a property
 
-Some NativeScript views take children as properties rather than as child views. Ember Native does what
+Some NativeScript views take children as properties rather than as child views. ember-nativescript does what
 NativeScript's XML builder does:
 
 ```gts
@@ -137,11 +154,11 @@ NativeScript's XML builder does:
 A plugin's view is registered with the same rules:
 
 ```ts
-import { registerElement } from 'ember-native';
+import { registerElement } from 'ember-nativescript';
 registerElement('pager', () => new Pager(), { childSlot: { property: 'items', list: true } });
 ```
 
-### Screens and modals
+## Screens and modals
 
 Every screen gets the navigator as `@nav`; any component can also inject it with `@service navigator`.
 
@@ -162,6 +179,120 @@ const name = await nav.showModal<string>(Rename, { args: { name } }); // undefin
   dismisses it. Its render is destroyed when it closes.
 - `nav.depth`, `nav.current` (the screen's name) and `nav.modals` are tracked.
 
+### A frame per tab
+
+```gts
+<tabView>
+  <tabViewItem title='Feed'><NativeFrame @main={{Feed}} /></tabViewItem>
+  <tabViewItem title='Contacts'><NativeFrame @main={{Contacts}} /></tabViewItem>
+</tabView>
+```
+
+Each `NativeFrame` has a navigator of its own, given to its screens as `@nav`, so each tab keeps its own history.
+Destroying the frame destroys its screens.
+
+## Long lists
+
+`{{#each}}` builds a view for every row, which is fine for a screenful and not for a thousand. NativeScript's
+`ListView` keeps only the cells on screen: when one scrolls away, the list hands its container back to show another
+row, and asks for it in an `itemLoading` event right before measuring it. `NativeList` drives that from Ember:
+
+```gts
+<NativeList @items={{this.contacts}} @row={{ContactRow}} @onItemTap={{this.open}} @onLoadMore={{this.fetchMore}} />
+```
+
+- Each cell is a render root of its own: `@row` is rendered once into the container the list made, with `@item` and
+  `@index` read from tracked state.
+- When the list recycles the container, only that state changes, and Glimmer updates the cell in place inside a run
+  loop, so it is done before the list measures it. No views are made while scrolling.
+- `@items` changing (a new array, or a tracked array whose items change) sets the row count and refreshes the list.
+- `@onItemTap` gets the item and its index; `@onLoadMore` fires when the last row is shown.
+- Destroying the list destroys every cell's render and its listeners.
+
+Rows of several kinds take one component per kind and a function that picks it; they map to ListView's
+`itemTemplates` and `itemTemplateSelector`, so a cell is only reused for a row of its kind:
+
+```gts
+<NativeList @items={{this.entries}} @rows={{hash header=DayHeader post=PostRow}} @rowKind={{this.kindOf}} />
+```
+
+The row shouldn't keep state about its item, since the same row object shows other items as cells are recycled:
+anything per item belongs on the item. `components/Contacts.gts` is a thousand contacts with a star each and
+`components/Feed.gts` an endless feed of day headers and posts; `tests/list.test.ts` scrolls them through a fake list
+that recycles the way ListView does.
+
+## Compared with NativeScript-Vue
+
+From NativeScript-Vue 3's features as commonly documented; not re-checked against its current documentation.
+
+|                                     | NativeScript-Vue 3                      | ember-nativescript                                                   |
+| ----------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
+| Core views, ActionBar, spans, tabs  | yes                                     | yes                                                                  |
+| Plugin views                        | `registerElement`                       | `registerElement`, plus a Glint type in one line                     |
+| Template type checking              | Volar                                   | Glint: every attribute typed from @nativescript/core, and event data |
+| Navigation, modals with a result    | `$navigateTo`, `$showModal`             | `nav.navigate`, `nav.showModal`, kept in sync with the system back   |
+| A frame per tab                     | `<Frame>`                               | `<NativeFrame>`                                                      |
+| Two-way binding                     | `v-model`                               | `{{bind}}`, with the field checked by Glint                          |
+| Platform blocks                     | `<ios>`, `<android>`, `ios:` attributes | `<IOS>`, `<Android>`, `ios:` attributes                              |
+| Recycling list, several row kinds   | `<ListView>` with `v-template` and `if` | `NativeList` with `@rows` and `@rowKind`                             |
+| Dependency injection                | `provide`/`inject`, plugins             | services and `@service`, as in any Ember app                         |
+| Tests without a device              | —                                       | a fake toolkit that runs in Node and prints the tree as XML          |
+| HMR that keeps state                | yes                                     | no                                                                   |
+| Runs on devices, community, plugins | years of it                             | not run on a device yet                                              |
+
+## Layout
+
+```
+  src/
+    adapter.ts               the interface a toolkit implements (create a view, set a property, fill a slot, listen…)
+    dom.ts                   the DOM Glimmer needs, mirrored onto views through an adapter
+    elements.ts              which children go into a property of their parent (page.actionBar, label.formattedText)
+    render.ts                renderNative(): renderComponent into a root view
+    navigator.ts             screens and modals, the way NativeScript-Vue's navigateTo and showModal work
+    frame-host.ts            a NativeScript Frame as the navigator's host
+    owner.ts                 an owner for @service and getOwner, without @ember/application
+    platform.ts              isIOS(), isAndroid()
+    nativescript-app.ts      createNativeApp(): owner, Frame, navigator service, first screen
+    list.ts                  rows for a ListView: one render per cell, updated in place when the cell is recycled
+    bind.ts, native-view.ts  the {{bind}} and {{nativeView}} modifiers
+    modifier.ts              a modifier from a function, on Ember's public modifier manager API
+    fake-adapter.ts          in-memory views and frame for tests in Node; prints the tree as XML
+    nativescript-adapter.ts  the real adapter on @nativescript/core (typechecked, not run here)
+  types/glint.d.ts           Glint types for native tags, attributes and events
+  components/                NativeList, NativeFrame, Platform (the package); the rest are the demo's screens
+  template/                  a starter app
+  tests/                     vitest against the fake adapter; tests/types is checked by Glint
+  app/                       the demo on @nativescript/vite, booting components/Home.gts
+```
+
+## Develop
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm test
+```
+
+```bash
+pnpm typecheck
+```
+
+```bash
+pnpm build
+```
+
+The tests render the .gts components (compiled by vite-plugin-ember-gts) into the fake adapter and assert the
+native tree itself: the XML it would be in a NativeScript page, taps and typing through native-style events, slots,
+navigation with the system back, modals, lists recycling, and that destroying a render leaves no views and no
+listeners behind. They run in Node with no `window` or `document` global, which is also the situation on a device.
+`pnpm typecheck` runs Glint, including `tests/types/elements.gts`, which checks what the native types accept and
+refuse. `pnpm build` writes `dist/` (JavaScript, declarations, the Glint types).
+
+`pnpm build:android` and `pnpm build:ios` bundle the demo app in `app/`. Running it needs the platform SDKs and the
+native resources, as in [Start an app](#start-an-app).
+
 ## What Glimmer needs from the DOM
 
 Recorded by `tests/dom-usage.test.ts` while the components render, update, navigate and are destroyed:
@@ -180,99 +311,44 @@ A dynamic attribute is set as a property when the element has one of that name (
 the shim's element needs a setter. `renderComponent` checks `into instanceof Element`; there is no global `Element` on
 a device, so the shim's element class stands in for it.
 
-## What works, what doesn't
-
-Works, with tests:
-
-- Tracked state, `{{#if}}`, keyed `{{#each}}` (moves reuse views), `{{on}}` with native events (`tap`,
-  `textChange` with its `value`), component arguments.
-- Dynamic values as real properties (arrays, dates, booleans), platform-prefixed attributes, dotted properties.
-- Children that go into properties: ActionBar with navigation button and action items, formatted text with spans,
-  SegmentedBar and TabView items. `registerElement` for a plugin's view.
-- Navigation with NativeScript's options, back from anywhere kept in sync, modals that return a value.
-- Services through an owner, `@service navigator`.
-- Long lists on a recycling `ListView` (`NativeList`, see below).
-- Static attributes become view properties as strings, as NativeScript's XML assigns them; `class` and `style` are
-  passed through. Grid, dock, absolute and flexbox child properties (`col`, `row`, `dock`…) go through their layout's
-  setter.
-- Text inside a label, button or text field becomes its `text`.
-- Destroying a screen removes its views and listeners.
-
-Not supported, and failing loudly rather than half-working:
-
-- Triple-curlies and `htmlSafe` HTML (`insertAdjacentHTML`, `innerHTML`): there is no HTML to parse.
-- SVG and MathML (namespaced elements and attributes).
-- A view inside an element that has no view (a `<div>` around a `<label>`).
-
-Known gaps:
+## Known gaps
 
 - Text outside a text view (between two buttons) has nowhere to go. It is dropped and recorded in
   `document.droppedText`; a lint rule could catch it at build time.
-- Glint: `ember-tsc` accepts the layout tags but types elements, attributes and events as HTML's, so `{{on 'textChange'}}`,
-  `isEnabled` and `col` are errors. A native element/attribute/event map for Glint is needed before this is pleasant.
-- Lists: `NativeList` covers `ListView` with one kind of row. Several row templates (`itemTemplateSelector`),
-  sections, pull to refresh, load-more and `CollectionView` aren't wrapped. Cells the list drops without reusing
-  (Android does when the list is replaced) keep their render until the list is destroyed.
+- Triple-curlies and `htmlSafe` HTML, SVG and MathML fail loudly: there is no HTML to parse. A view inside an element
+  that has no view (a `<div>` around a `<label>`) too.
+- Glint types: a static attribute is accepted as any string where the property is a string or a color; `scroll`,
+  `submit`, `focus` and `blur` keep HTML's event types; `label`, `button`, `span`, `progress` and `frame` are typed
+  as HTML elements for modifiers (their attributes are NativeScript's).
+- Lists: pull to refresh, sections with sticky headers and `CollectionView` aren't wrapped (they are plugins, which
+  `registerElement` reaches). Cells the list drops without reusing (Android does when the list is replaced) keep their
+  render until the list is destroyed.
 - `ScrollView`/`Page` hold one child; the adapter replaces `content`. Several children there are an error in the fake
   adapter and silently keep the last one on a device.
-- Gestures beyond events and animations are not wrapped. They are reachable from the view objects (`element.view`),
-  but there are no modifiers for them.
-- No two-way binding: a TextField's `text` follows the template, and `{{on 'textChange'}}` writes it back, by hand.
-- HMR keeps no state; there is no error overlay on the device.
-- CSS is NativeScript's subset (no grid, no media queries the way the web has them); styles are NativeScript's, not
-  the web app's.
-
-## Long lists
-
-`{{#each}}` builds a view for every row, which is fine for a screenful and not for a thousand. NativeScript's
-`ListView` keeps only the cells on screen: when one scrolls away, the list hands its container back to show another
-row, and asks for it in an `itemLoading` event right before measuring it. `NativeList` drives that from Ember:
-
-```gts
-<NativeList @items={{this.contacts}} @row={{ContactRow}} />
-```
-
-- Each cell is a render root of its own: `@row` is rendered once into the container the list made, with `@item` and
-  `@index` read from tracked state.
-- When the list recycles the container, only that state changes, and Glimmer updates the cell in place inside a run
-  loop, so it is done before the list measures it. No views are made while scrolling.
-- `@items` changing (a new array, or a tracked array whose items change) sets the row count and refreshes the list.
-- Destroying the list destroys every cell's render and its listeners.
-
-The row shouldn't keep state about its item, since the same row object shows other items as cells are recycled:
-anything per item belongs on the item. `components/Contacts.gts` is a thousand contacts with a star each;
-`tests/list.test.ts` scrolls it through a fake list that recycles the way ListView does, and checks that ten rows
-render for the whole list, that a recycled cell shows its new row before the list measures it, that a star stays with
-its contact rather than its cell, and that taps in a recycled cell reach the contact it shows now.
+- HMR keeps no state, and there is no error overlay on the device.
+- CSS is NativeScript's subset; styles are NativeScript's, not a web app's.
+- The template isn't published as a package, so `ns create --template` can't fetch it yet.
 
 ## Proven and unverified
 
-Proven here: Ember 7.4 and Glimmer render, update and tear down a non-DOM tree through public API only; the shim is
-about 460 lines; .gts components compile with vite-plugin-ember-gts both for the tests and for the NativeScript
-bundle; `vite build` with @nativescript/vite produces Android and iOS bundles that include the app entry, the compiled
-templates and Ember.
+Proven here: Ember 7.4 and Glimmer render, update and tear down a non-DOM tree through public API only; .gts
+components compile with vite-plugin-ember-gts for the tests, the package and the NativeScript bundle; `vite build`
+with @nativescript/vite produces Android and iOS bundles; the packed tarball installed into a clean copy of the
+template builds for both platforms and passes Glint, which catches wrong attributes there.
 
 Not verified (no Android SDK, emulator, KVM or Xcode in this container):
 
 - Anything on a device or simulator: that the bundle boots, that Ember's runloop and microtasks behave on V8/JSC under
   NativeScript, that `Frame.navigate` inside `Application.run`'s `create` shows the first page.
 - The NativeScript adapter at runtime. It typechecks against @nativescript/core 9.1.4, but string conversion of every
-  static property (`isEnabled="false"`, `columns="*, auto"`), assigning a CSS string to `style`, `insertChild` order on
-  each layout, and the slot setters (`actionItems` rebuilt through `addItem`/`removeItem`, `spans` spliced) are
-  assumed from how NativeScript's XML builder does it.
+  static property, assigning a CSS string to `style`, `insertChild` order on each layout, and the slot setters
+  (`actionItems` rebuilt through `addItem`/`removeItem`, `spans` spliced) are assumed from how NativeScript's XML
+  builder does it.
 - Navigation and modals on a device: the tests drive a fake Frame that fires `navigatedTo` and `navigatedFrom` as
-  NativeScript's source does; that the real Frame fires them in that order on both platforms, and that `closeCallback`
-  fires once on a swipe-down dismissal, is unverified.
-- `NativeList` on a device: that `itemLoading` hands over the template's StackLayout as NativeScript's source says,
-  that a cell updated in the event is measured with its new content, and how scrolling a thousand rows feels.
-- HMR with `ns debug`, and performance (startup, bundle size on device).
-
-## Estimates
-
-For one developer who knows Ember's renderer and has a Mac with devices:
-
-- **Alpha** (runs on iOS and Android, core views and layouts, navigation with ActionBar and modals, Glint types for native elements, a starter template): about 3–5 weeks.
-- **Production quality** (the full view catalogue and gestures, animations, ListView/CollectionView recycling tuned,
-  HMR that keeps state, error overlays, device tests in CI, docs, plugins such as camera and storage wrapped as
-  services, a story for sharing code and data with an Inertia web app): about 4–6 months, more if it has to track
-  Glimmer internals across Ember releases rather than staying on `renderComponent`.
+  NativeScript's source does; that the real Frame fires them in that order on both platforms, that a Frame inside a
+  TabView shows its first page, and that `closeCallback` fires once on a swipe-down dismissal, is unverified.
+- `NativeList` on a device: that `itemLoading` hands over the template's StackLayout, that `itemTemplateSelector` gets
+  the index as NativeScript's source says, that a cell updated in the event is measured with its new content, and how
+  scrolling a thousand rows feels.
+- `{{bind}}` on a device: that setting `text` only when it differs keeps the cursor where it is while typing.
+- Performance: startup, bundle size on device.

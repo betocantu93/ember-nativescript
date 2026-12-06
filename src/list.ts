@@ -55,14 +55,15 @@ export function bindListRows(element: NativeElement, options: ListRowOptions): L
   const kinds = Object.keys(components);
   let items: readonly unknown[] = [];
 
-  if (kinds.length === 0) throw new Error('[ember-native] A list needs @row, or @rows and @rowKind.');
-  if (options.rows && !kindOf) throw new Error('[ember-native] A list with @rows needs @rowKind to pick one per item.');
+  if (kinds.length === 0) throw new Error('[ember-nativescript] A list needs @row, or @rows and @rowKind.');
+  if (options.rows && !kindOf)
+    throw new Error('[ember-nativescript] A list with @rows needs @rowKind to pick one per item.');
 
   const kindAt = (index: number): string => (kindOf ? kindOf(items[index], index) : ONE_KIND);
 
   const render = (container: unknown, index: number, kind: string): void => {
     const component = components[kind];
-    if (!component) throw new Error(`[ember-native] @rowKind returned '${kind}', which isn't one of @rows.`);
+    if (!component) throw new Error(`[ember-nativescript] @rowKind returned '${kind}', which isn't one of @rows.`);
     const state = new Row();
     state.item = items[index];
     state.index = index;
@@ -105,7 +106,7 @@ export function bindListRows(element: NativeElement, options: ListRowOptions): L
     : null;
 
   if (!binding) {
-    throw new Error(`[ember-native] <${element.localName}> isn't a list view, so it can't show rows.`);
+    throw new Error(`[ember-nativescript] <${element.localName}> isn't a list view, so it can't show rows.`);
   }
 
   return {

@@ -7,11 +7,11 @@
 //
 // Load it once, from a .d.ts in your app:
 //
-//   import 'ember-native/glint';
+//   import 'ember-nativescript/glint';
 //
 // A plugin's view is added the way a tag is registered at runtime:
 //
-//   declare module 'ember-native/glint' {
+//   declare module 'ember-nativescript/glint' {
 //     interface NativeElementTagNameMap { pager: Pager }
 //   }
 

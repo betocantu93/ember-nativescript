@@ -4,3 +4,4 @@ app/platforms/
 app/hooks/
 app/App_Resources/
 *.log
+dist/

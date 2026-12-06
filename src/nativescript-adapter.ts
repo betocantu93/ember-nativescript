@@ -178,7 +178,7 @@ export class NativeScriptAdapter implements NativeAdapter<ViewBase> {
     } else if (parent instanceof ContentView || parent instanceof Page || parent instanceof ScrollView) {
       parent.content = child as View;
     } else {
-      throw new Error(`[ember-native] <${parent.typeName}> can't hold views.`);
+      throw new Error(`[ember-nativescript] <${parent.typeName}> can't hold views.`);
     }
   }
 

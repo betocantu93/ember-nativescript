@@ -37,7 +37,7 @@ export function renderNative<View>(
   { document, root = 'page', args, owner = {} }: RenderNativeOptions,
 ): NativeRoot<View> {
   const element = document.createElement(root);
-  if (!element.view) throw new Error(`[ember-native] <${root}> has no view, so it can't be a root.`);
+  if (!element.view) throw new Error(`[ember-nativescript] <${root}> has no view, so it can't be a root.`);
 
   const result = renderComponent(component, {
     into: element as unknown as Element,

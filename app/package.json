@@ -10,7 +10,7 @@
     "@glimmer/component": "^2.2.1",
     "@nativescript/core": "9.1.4",
     "@valor/nativescript-websockets": "^2.0.2",
-    "ember-native": "workspace:*",
+    "ember-nativescript": "workspace:*",
     "ember-source": "~7.4.2"
   },
   "devDependencies": {

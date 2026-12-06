@@ -42,7 +42,7 @@ export default class NativeFrame extends Component<Signature> {
     if (this.navigator) return;
     const native = element as unknown as NativeElement;
     const host = native.view === undefined ? null : native.ownerDocument.adapter.frameHost?.(native.view);
-    if (!host) throw new Error(`[ember-native] <${native.localName}> isn't a frame, so it can't show screens.`);
+    if (!host) throw new Error(`[ember-nativescript] <${native.localName}> isn't a frame, so it can't show screens.`);
 
     const navigator = (this.navigator = new Navigator(native.ownerDocument, host, getOwner(this) ?? {}));
     navigator.navigate(this.args.main, { args: this.args.args, name: this.args.name ?? 'main', animated: false });

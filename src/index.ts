@@ -1,4 +1,4 @@
-export type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
+export type { ListBinding, Listener, ListOptions, NativeAdapter } from './adapter.ts';
 export { NativeDocument, NativeElement } from './dom.ts';
 export { defineElement, type ElementDefinition, type Slot } from './elements.ts';
 export { bindListRows, type ListRows } from './list.ts';
@@ -11,3 +11,7 @@ export { isAndroid, isIOS, platform } from './platform.ts';
 export { createDocument, type NativeRoot, renderNative } from './render.ts';
 export { bind } from './bind.ts';
 export { nativeView } from './native-view.ts';
+export { default as NativeFrame } from '../components/NativeFrame.gts';
+export { default as NativeList } from '../components/NativeList.gts';
+export { Android, IOS } from '../components/Platform.gts';
+export type { NativeAttributes, NativeElementFor, NativeElementTagNameMap, NativeEvent } from '../types/glint.d.ts';

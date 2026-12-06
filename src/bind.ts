@@ -35,7 +35,7 @@ const bindModifier = modifier<[target: Record<string, unknown>, key: string], { 
     const name = property ?? VALUE_PROPERTY[native.localName];
     if (!name) {
       throw new Error(
-        `[ember-native] {{bind}} doesn't know which property of <${native.localName}> holds its value; pass property=.`,
+        `[ember-nativescript] {{bind}} doesn't know which property of <${native.localName}> holds its value; pass property=.`,
       );
     }
 
