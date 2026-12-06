@@ -10,10 +10,12 @@ DOM whose elements are native views is enough for Glimmer to build, update and t
     dom.ts                   the DOM Glimmer needs, mirrored onto views through an adapter
     render.ts                renderNative(): renderComponent into a root view
     navigator.ts             a stack of screens, each its own <page>
+    list.ts                  rows for a ListView: one render per cell, updated in place when the cell is recycled
+    modifier.ts              a modifier from a function, on Ember's public modifier manager API
     fake-adapter.ts          in-memory views for tests in Node; prints the tree as XML
     nativescript-adapter.ts  the real adapter on @nativescript/core (typechecked, not run here)
     index.ts
-  components/                Counter, TodoList, Home, Details (.gts)
+  components/                Counter, TodoList, Home, Details, NativeList, Contacts (.gts)
   tests/                     vitest, against the fake adapter
   app/                       a NativeScript app on @nativescript/vite that boots Home on a device
 ```
@@ -98,6 +100,7 @@ Works, with tests:
 
 - Tracked state, `{{#if}}`, keyed `{{#each}}` (moves reuse views), `{{on}}` with native events (`tap`,
   `textChange` with its `value`), component arguments, two screens with a back button.
+- Long lists on a recycling `ListView` (`NativeList`, see below).
 - Attributes become view properties as strings, as NativeScript's XML assigns them; `class` and `style` are passed
   through. Grid, dock, absolute and flexbox child properties (`col`, `row`, `dock`…) go through their layout's setter.
 - Text inside a label, button or text field becomes its `text`.
@@ -115,15 +118,38 @@ Known gaps:
   `document.droppedText`; a lint rule could catch it at build time.
 - Glint: `ember-tsc` accepts the layout tags but types elements, attributes and events as HTML's, so `{{on 'textChange'}}`,
   `isEnabled` and `col` are errors. A native element/attribute/event map for Glint is needed before this is pleasant.
-- Long lists: `{{#each}}` builds every row. NativeScript's `ListView`/`CollectionView` recycle cells through a template
-  callback; that needs a component that renders one row per cell (renderComponent per cell, or a recycler that
-  re-renders with new args).
+- Lists: `NativeList` covers `ListView` with one kind of row. Several row templates (`itemTemplateSelector`),
+  sections, pull to refresh, load-more and `CollectionView` aren't wrapped. Cells the list drops without reusing
+  (Android does when the list is replaced) keep their render until the list is destroyed.
 - `ScrollView`/`Page` hold one child; the adapter replaces `content`. Several children there are an error in the fake
   adapter and silently keep the last one on a device.
 - Gestures beyond events, animations, `ActionBar` and modal pages are not wrapped. They are reachable from the view
   objects (`element.view`), but there are no components or modifiers for them.
 - CSS is NativeScript's subset (no grid, no media queries the way the web has them); styles are NativeScript's, not
   the web app's.
+
+## Long lists
+
+`{{#each}}` builds a view for every row, which is fine for a screenful and not for a thousand. NativeScript's
+`ListView` keeps only the cells on screen: when one scrolls away, the list hands its container back to show another
+row, and asks for it in an `itemLoading` event right before measuring it. `NativeList` drives that from Ember:
+
+```gts
+<NativeList @items={{this.contacts}} @row={{ContactRow}} />
+```
+
+- Each cell is a render root of its own: `@row` is rendered once into the container the list made, with `@item` and
+  `@index` read from tracked state.
+- When the list recycles the container, only that state changes, and Glimmer updates the cell in place inside a run
+  loop, so it is done before the list measures it. No views are made while scrolling.
+- `@items` changing (a new array, or a tracked array whose items change) sets the row count and refreshes the list.
+- Destroying the list destroys every cell's render and its listeners.
+
+The row shouldn't keep state about its item, since the same row object shows other items as cells are recycled:
+anything per item belongs on the item. `components/Contacts.gts` is a thousand contacts with a star each;
+`tests/list.test.ts` scrolls it through a fake list that recycles the way ListView does, and checks that ten rows
+render for the whole list, that a recycled cell shows its new row before the list measures it, that a star stays with
+its contact rather than its cell, and that taps in a recycled cell reach the contact it shows now.
 
 ## Proven and unverified
 
@@ -139,14 +165,15 @@ Not verified (no Android SDK, emulator, KVM or Xcode in this container):
 - The NativeScript adapter at runtime. It typechecks against @nativescript/core 9.1.4, but string conversion of every
   property (`isEnabled="false"`, `columns="*, auto"`), assigning a CSS string to `style`, and `insertChild` order on
   each layout are assumed from how NativeScript's XML builder does it.
-- HMR with `ns debug`, and performance (startup, bundle size on device, list scrolling).
+- `NativeList` on a device: that `itemLoading` hands over the template's StackLayout as NativeScript's source says,
+  that a cell updated in the event is measured with its new content, and how scrolling a thousand rows feels.
+- HMR with `ns debug`, and performance (startup, bundle size on device).
 
 ## Estimates
 
 For one developer who knows Ember's renderer and has a Mac with devices:
 
-- **Alpha** (runs on iOS and Android, core views and layouts, navigation with ActionBar and modals, a recycled list
-  component, Glint types for native elements, a starter template): about 3–5 weeks.
+- **Alpha** (runs on iOS and Android, core views and layouts, navigation with ActionBar and modals, Glint types for native elements, a starter template): about 3–5 weeks.
 - **Production quality** (the full view catalogue and gestures, animations, ListView/CollectionView recycling tuned,
   HMR that keeps state, error overlays, device tests in CI, docs, plugins such as camera and storage wrapped as
   services, a story for sharing code and data with an Inertia web app): about 4–6 months, more if it has to track

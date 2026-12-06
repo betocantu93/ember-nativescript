@@ -2,12 +2,13 @@
 // tree, `content` for single-child views, properties and listeners. `toXML()` prints the tree the way a
 // NativeScript XML page would describe it.
 
-import type { Listener, NativeAdapter } from './adapter.ts';
+import type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
 
 const LAYOUTS = new Set(['stackLayout', 'flexboxLayout', 'gridLayout', 'wrapLayout', 'absoluteLayout', 'dockLayout']);
 const CONTENT_VIEWS = new Set(['page', 'scrollView', 'contentView']);
 const TEXT_VIEWS = new Set(['label', 'button', 'textField', 'textView']);
-const LEAF_VIEWS = new Set([...TEXT_VIEWS, 'image', 'switch', 'slider', 'activityIndicator']);
+// A listView's children are the cells it shows, which only the list itself puts there.
+const LEAF_VIEWS = new Set([...TEXT_VIEWS, 'image', 'switch', 'slider', 'activityIndicator', 'listView']);
 export const FAKE_TAGS = new Set([...LAYOUTS, ...CONTENT_VIEWS, ...LEAF_VIEWS]);
 
 export class FakeView {
@@ -15,6 +16,8 @@ export class FakeView {
   readonly children: FakeView[] = [];
   readonly listeners = new Map<string, Set<Listener>>();
   parent: FakeView | null = null;
+  /** For a listView bound to rows: what scrolling and layout do to it. */
+  list?: FakeList;
 
   constructor(readonly tag: string) {}
 
@@ -76,6 +79,84 @@ export class FakeView {
   }
 }
 
+/**
+ * What a ListView does with its cells, in memory: it shows `visible` rows from `first`, keeps a container per row on
+ * screen, and puts the containers of rows that scroll away in a pool to show the next ones. As on a device, it asks
+ * for cells on a layout pass, not when the row count changes.
+ */
+export class FakeList {
+  count = 0;
+  first = 0;
+  /** How many times the list asked for a cell. */
+  loads = 0;
+  released = false;
+  readonly #shown = new Map<number, FakeView>();
+  readonly #pool: FakeView[] = [];
+  #stale = false;
+
+  constructor(
+    readonly view: FakeView,
+    readonly adapter: FakeAdapter,
+    readonly cell: (container: FakeView, index: number) => void,
+    public visible = 10,
+  ) {}
+
+  setCount(count: number): void {
+    this.count = count;
+    this.#stale = true;
+  }
+
+  /** Scrolls so that row `first` is at the top, and lays out. */
+  scrollTo(first: number): void {
+    this.first = first;
+    this.layout();
+  }
+
+  /**
+   * The platform's layout pass: rows that left the screen give their containers to the pool, rows that came on get
+   * one (from the pool first), and after a change of rows every row on screen is asked for again, as
+   * ListView.refresh() does.
+   */
+  layout(): void {
+    if (this.released) return;
+
+    const end = Math.min(this.first + this.visible, this.count);
+
+    for (const [index, container] of this.#shown) {
+      if (index < this.first || index >= end) {
+        this.#shown.delete(index);
+        this.#pool.push(container);
+      }
+    }
+
+    for (let index = this.first; index < end; index++) {
+      let container = this.#shown.get(index);
+
+      if (!container) {
+        container = this.#pool.pop() ?? this.adapter.createView('stackLayout')!;
+        this.#shown.set(index, container);
+      } else if (!this.#stale) {
+        continue;
+      }
+
+      this.loads++;
+      this.cell(container, index);
+    }
+
+    this.#stale = false;
+
+    for (const child of this.view.children) child.parent = null;
+    const shown = [...this.#shown].sort(([a], [b]) => a - b).map(([, container]) => container);
+    this.view.children.splice(0, this.view.children.length, ...shown);
+    for (const child of shown) child.parent = this.view;
+  }
+
+  /** Every container the list has made, on screen or in the pool. */
+  get containers(): FakeView[] {
+    return [...this.#shown.values(), ...this.#pool];
+  }
+}
+
 export class FakeAdapter implements NativeAdapter<FakeView> {
   /** Every view the adapter made, to check that destroyed screens let go of theirs. */
   readonly created: FakeView[] = [];
@@ -121,5 +202,16 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
 
   off(view: FakeView, event: string, listener: Listener): void {
     view.listeners.get(event)?.delete(listener);
+  }
+
+  bindList(view: FakeView, cell: (container: FakeView, index: number) => void): ListBinding | null {
+    if (view.tag !== 'listView') return null;
+    const list = (view.list = new FakeList(view, this, cell));
+    return {
+      setCount: (count) => list.setCount(count),
+      release: () => {
+        list.released = true;
+      },
+    };
   }
 }

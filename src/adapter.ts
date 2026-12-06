@@ -3,6 +3,14 @@
 
 export type Listener = (data: unknown) => void;
 
+/** A list view's rows, for {@link NativeAdapter.bindList}. */
+export interface ListBinding {
+  /** How many rows the list has. The list asks for the cells it shows on its next layout, not right away. */
+  setCount(count: number): void;
+  /** Stops asking for cells. */
+  release(): void;
+}
+
 export interface NativeAdapter<View = unknown> {
   /** A view for an element's tag, or `null` for tags that have no view (they render nothing natively). */
   createView(tag: string): View | null;
@@ -15,4 +23,9 @@ export interface NativeAdapter<View = unknown> {
   removeChild(parent: View, child: View): void;
   on(view: View, event: string, listener: Listener): void;
   off(view: View, event: string, listener: Listener): void;
+  /**
+   * For views that make and recycle their own cells, such as NativeScript's ListView: calls `cell` with a cell's
+   * container, new or recycled, and the row it is about to show. `null` when the view isn't a list.
+   */
+  bindList?(view: View, cell: (container: View, index: number) => void): ListBinding | null;
 }

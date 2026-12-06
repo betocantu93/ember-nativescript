@@ -174,9 +174,10 @@ export class NativeElement extends NativeParent {
   constructor(
     document: NativeDocument,
     readonly localName: string,
+    view?: unknown,
   ) {
     super(document);
-    this.view = document.adapter.createView(localName);
+    this.view = view === undefined ? document.adapter.createView(localName) : view;
   }
 
   get tagName(): string {
@@ -343,6 +344,11 @@ export class NativeDocument extends NativeParent {
   createElementNS(namespace: string | null, tag: string): NativeElement {
     if (namespace && namespace !== HTML_NAMESPACE) unsupported(`<${tag}> in namespace ${namespace} (SVG or MathML)`);
     return this.createElement(tag);
+  }
+
+  /** An element for a view the toolkit made itself, such as a list's cell, so Glimmer can render into it. */
+  adopt(view: unknown, tag = 'cell'): NativeElement {
+    return new NativeElement(this, tag, view);
   }
 
   createTextNode(data: string): NativeText {

@@ -15,8 +15,10 @@ import {
   FlexboxLayout,
   GridLayout,
   Image,
+  type ItemEventData,
   Label,
   LayoutBase,
+  ListView,
   Page,
   ScrollView,
   Slider,
@@ -28,7 +30,7 @@ import {
   WrapLayout,
 } from '@nativescript/core';
 
-import type { Listener, NativeAdapter } from './adapter.ts';
+import type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
 
 const VIEWS: Record<string, new () => View> = {
   absoluteLayout: AbsoluteLayout,
@@ -40,6 +42,7 @@ const VIEWS: Record<string, new () => View> = {
   gridLayout: GridLayout,
   image: Image,
   label: Label,
+  listView: ListView,
   page: Page,
   scrollView: ScrollView,
   slider: Slider,
@@ -115,5 +118,29 @@ export class NativeScriptAdapter implements NativeAdapter<View> {
 
   off(view: View, event: string, listener: Listener): void {
     view.off(event, listener);
+  }
+
+  // Each cell is an empty StackLayout from the item template; ember-native renders the row into it. `items` is only a
+  // count (an ItemsSource whose items are their indexes): the rows read their item from Ember's state, not from
+  // NativeScript's binding context.
+  bindList(view: View, cell: (container: View, index: number) => void): ListBinding | null {
+    if (!(view instanceof ListView)) return null;
+
+    const onItemLoading = (data: unknown) => {
+      const args = data as ItemEventData;
+      cell(args.view, args.index);
+    };
+    view.itemTemplate = () => new StackLayout();
+    view.on(ListView.itemLoadingEvent, onItemLoading);
+
+    return {
+      setCount(count) {
+        view.items = { length: count, getItem: (index: number) => index };
+        view.refresh();
+      },
+      release() {
+        view.off(ListView.itemLoadingEvent, onItemLoading);
+      },
+    };
   }
 }

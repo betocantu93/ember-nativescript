@@ -2,6 +2,7 @@ import Component from '@glimmer/component';
 import { on } from '@ember/modifier';
 
 import type { Navigator } from '../src/navigator.ts';
+import Contacts from './Contacts.gts';
 import Counter from './Counter.gts';
 import Details from './Details.gts';
 import TodoList from './TodoList.gts';
@@ -15,6 +16,10 @@ export default class Home extends Component<Signature> {
     this.args.nav.push(Details, { title: 'Details' }, 'details');
   };
 
+  openContacts = (): void => {
+    this.args.nav.push(Contacts, {}, 'contacts');
+  };
+
   <template>
     <scrollView>
       <stackLayout id='home'>
@@ -22,6 +27,7 @@ export default class Home extends Component<Signature> {
         <Counter />
         <TodoList />
         <button id='open-details' {{on 'tap' this.openDetails}}>Open details</button>
+        <button id='open-contacts' {{on 'tap' this.openContacts}}>A thousand contacts</button>
       </stackLayout>
     </scrollView>
   </template>
