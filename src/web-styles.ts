@@ -131,9 +131,12 @@ export const WEB_STYLES = /* css */ `
   border: 0; padding: 14px 4px; cursor: pointer; }
 .ns-tabView-tab[aria-selected='true'] { color: var(--ns-accent); }
 
-/* Lists: a column that scrolls, rows separated by a hairline. */
-.ns-listView { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
-.ns-listView-cell { flex: none; cursor: pointer; border-bottom: 0.5px solid var(--ns-separator); }
+/* Lists: a column that scrolls, rows separated by a hairline. Only the rows on screen exist, each placed at its
+   row's offset in an element as tall as all of them (web-list.ts). */
+.ns-listView { display: block; position: relative; overflow-y: auto; overscroll-behavior: contain; }
+.ns-listView-content { position: relative; width: 100%; }
+.ns-listView-cell { position: absolute; top: 0; left: 0; right: 0; cursor: pointer;
+  border-bottom: 0.5px solid var(--ns-separator); }
 .ns-listView-cell:active { background: var(--ns-fill); }
 .ns-webView { border: 0; width: 100%; height: 100%; }
 

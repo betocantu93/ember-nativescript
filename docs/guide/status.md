@@ -43,5 +43,5 @@ ember-nativescript is at 0.2. The package and the template are published, and th
 - HMR keeps no state, and there is no error overlay on the device.
 - CSS is NativeScript's subset.
 - Glint: see [rough edges](/guide/types#rough-edges).
-- In the browser: lists don't recycle rows, DockLayout is approximated, pan and pinch don't fire, and native code needs
+- In the browser: DockLayout is approximated, pan and pinch don't fire, and native code needs
   a `__WEB__` branch. See [In a browser](/guide/web#not-there-yet).

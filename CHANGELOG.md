@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- In the browser, `NativeList` recycles its cells as ListView does: only the rows on screen exist, rows of any height
+  are measured as they show, and the list keeps what's on screen in place when rows above it change height.
+
 ## 0.2.0 and template 9.1.0
 
 Upgrading an app from 0.1: nothing to change for the phone. For the browser, copy `index.html`, `vite.web.config.mts`

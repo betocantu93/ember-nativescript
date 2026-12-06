@@ -5,11 +5,12 @@
 //
 // The layout follows NativeScript's rules where CSS has a match: sizes in device-independent pixels are CSS pixels,
 // GridLayout's `*` is `fr`, children of a layout stretch unless aligned. web-styles.ts holds the CSS that does it.
-// What has no match yet (DockLayout, pan and pinch, a recycling list) is approximated or left out; see the spike notes.
+// What has no match yet (DockLayout, pan and pinch) is approximated or left out. Lists recycle their cells: web-list.ts.
 
 import type { ListBinding, Listener, ListOptions, NativeAdapter } from './adapter.ts';
 import type { FrameHost } from './navigator.ts';
 import { WebFrameHost } from './web-host.ts';
+import { WebList } from './web-list.ts';
 
 type View = HTMLElement;
 
@@ -679,57 +680,12 @@ export class WebAdapter implements NativeAdapter<View> {
 
   // A list in the browser: a cell per row, added as the user scrolls near the end, rather than a pool of recycled
   // cells. It raises itemTap with the row's index, and loadMoreItems when the last row comes into view.
-  bindList(view: View, cell: (container: View, index: number) => void, _options?: ListOptions): ListBinding | null {
+  bindList(view: View, cell: (container: View, index: number) => void, options: ListOptions = {}): ListBinding | null {
     if (state(view).tag !== 'listView') return null;
-    const PAGE = 40;
-    let count = 0;
-    let shown = 0;
-    let lastAsked = -1;
-
-    const makeCell = (index: number): void => {
-      const container = this.createView('stackLayout')!;
-      container.classList.add('ns-listView-cell');
-      container.setAttribute('role', 'listitem');
-      container.addEventListener('click', (click) => {
-        // A tap on a button inside the row is the button's.
-        if ((click.target as HTMLElement).closest('button, input, select, textarea, a') !== null) return;
-        emit(view, 'itemTap', { index: [...view.children].indexOf(container) });
-      });
-      view.append(container);
-      cell(container, index);
-    };
-
-    const fill = (): void => {
-      const target = Math.min(count, Math.max(shown + PAGE, PAGE));
-      // Cells already there show the first rows again when the items change.
-      [...view.children].forEach((container, index) => index < count && cell(container as View, index));
-      for (let index = shown; index < target; index++) makeCell(index);
-      shown = Math.max(shown, target);
-    };
-
-    const nearEnd = (): void => {
-      if (view.scrollTop + view.clientHeight < view.scrollHeight - 400) return;
-      if (shown < count) fill();
-      else if (count > 0 && lastAsked !== count) {
-        lastAsked = count;
-        emit(view, 'loadMoreItems');
-      }
-    };
-    view.addEventListener('scroll', nearEnd, { passive: true });
-
-    return {
-      setCount(next) {
-        count = next;
-        // Rows past the end go; the rest show their (maybe new) items.
-        while (view.children.length > count) view.lastElementChild!.remove();
-        shown = Math.min(shown, count);
-        fill();
-        requestAnimationFrame(nearEnd);
-      },
-      release() {
-        view.removeEventListener('scroll', nearEnd);
-      },
-    };
+    return new WebList(view, cell, options, {
+      createCell: () => this.createView('stackLayout')!,
+      emit: (name, data) => emit(view, name, data),
+    });
   }
 }
 

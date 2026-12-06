@@ -69,4 +69,4 @@ kindOf = (entry: Entry) => (entry.type === 'day' ? 'header' : 'post');
 
 In the repository: `components/Contacts.gts` is a thousand contacts with a star each, and `components/Feed.gts` an
 endless feed of day headers and posts. `tests/list.test.ts` scrolls them through a fake list that recycles the way
-ListView does.
+ListView does. In a browser, the web adapter recycles cells the same way: see [In a browser](/guide/web#long-lists).

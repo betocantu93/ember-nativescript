@@ -174,10 +174,21 @@ if (__WEB__) {
 `{{nativeView}}` hands the browser's HTML element to your function, so `view.animate` is the Web Animations API, not
 NativeScript's.
 
+## Long lists
+
+[`NativeList`](/guide/lists) recycles its cells in the browser as ListView does on a phone: only the rows on screen,
+and a screen's height more above and below, exist. A row that scrolls out lends its cell to the next row of its kind.
+A thousand contacts take about 30 cells, however far you scroll.
+
+Rows can be of different heights. A row not shown yet counts as the average of its kind; it's measured as it's shown,
+and again when its size changes (an image loads). When a row above the screen turns out taller or shorter, the list
+scrolls by the difference, so what you're reading stays put.
+
+As on a phone, the list scrolls itself, so it needs a height from its parent: the rest of a page, or a `*` row in a
+GridLayout. In a StackLayout it grows with its rows and shows only the first screenful.
+
 ## Not there yet
 
-- **Long lists** draw their rows in pages of 40 as you scroll, and don't recycle them. Thousands of rows haven't been
-  tried.
 - **DockLayout** is approximated with flexbox; pan and pinch gestures don't fire; `HtmlView` shows its HTML as text.
 - **`clearHistory`** can't erase the browser's history: going back past it opens those URLs again.
 - **Checked** in Chromium, emulating an iPhone and on a desktop. Safari, iOS's browser and Firefox haven't been tried.
