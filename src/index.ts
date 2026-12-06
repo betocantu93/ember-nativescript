@@ -9,3 +9,5 @@ export { NativeScriptAdapter, registerElement } from './nativescript-adapter.ts'
 export { createOwner, type CreateOwnerOptions, type NativeOwner, type ServiceEntry } from './owner.ts';
 export { isAndroid, isIOS, platform } from './platform.ts';
 export { createDocument, type NativeRoot, renderNative } from './render.ts';
+export { bind } from './bind.ts';
+export { nativeView } from './native-view.ts';

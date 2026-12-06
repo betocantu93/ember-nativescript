@@ -6,6 +6,9 @@ import { htmlSafe } from '@ember/template';
 import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 
+import { Android, IOS } from '../components/Platform.gts';
+import { bind } from '../src/bind.ts';
+import { nativeView } from '../src/native-view.ts';
 import type { Navigator } from '../src/navigator.ts';
 
 const html = htmlSafe('<b>bold</b>');
@@ -31,7 +34,7 @@ export const UnknownTag = <template>
 </template>;
 
 /** The last instance of each stateful fixture, so a test can change its state. */
-export const instances: { form?: Form; composite?: Composite } = {};
+export const instances: { form?: Form; composite?: Composite; bound?: Bound } = {};
 
 // Dynamic attributes as values, static ones as strings, and attributes for one platform.
 export class Form extends Component {
@@ -113,3 +116,41 @@ const keep = (event: { currentTarget: Element }): void => void events.push(event
 export const Tapper = <template>
   <stackLayout><button id='tapper' {{on 'tap' keep}} /></stackLayout>
 </template>;
+
+/** Two-way bindings, a native view handed out, platform blocks and gestures. */
+export class Bound extends Component {
+  @tracked name = 'Ada';
+  @tracked notify = true;
+  @tracked volume = 3;
+  @tracked swipes: string[] = [];
+  views: unknown[] = [];
+  released: unknown[] = [];
+
+  keep = (view: unknown): (() => void) => {
+    this.views.push(view);
+    return () => this.released.push(view);
+  };
+
+  swiped = (event: { direction: number }): void => {
+    this.swipes = [...this.swipes, String(event.direction)];
+  };
+
+  constructor(owner: object, args: object) {
+    super(owner as never, args as never);
+    instances.bound = this;
+  }
+
+  <template>
+    <stackLayout>
+      <textField id='name' {{bind this 'name'}} />
+      <switch id='notify' {{bind this 'notify'}} />
+      <slider id='volume' {{bind this 'volume'}} />
+      <label id='summary' {{nativeView this.keep}}>{{this.name}} {{this.notify}} {{this.volume}}</label>
+      <IOS><label id='ios-only' text='iOS' /></IOS>
+      <Android><label id='android-only' text='Android' /></Android>
+      <stackLayout id='swipeable' {{on 'swipe' this.swiped}}>
+        <label id='swipes'>{{this.swipes.length}}</label>
+      </stackLayout>
+    </stackLayout>
+  </template>
+}

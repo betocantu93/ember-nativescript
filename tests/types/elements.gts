@@ -1,7 +1,12 @@
 // Checked by `pnpm glint`, not run: what the native element types accept and refuse.
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
 import { on } from '@ember/modifier';
 import type { NativeEvent } from '../../types/glint.d.ts';
-import type { PropertyChangeData, TapGestureEventData } from '@nativescript/core';
+import type { Button, PropertyChangeData, StackLayout, TapGestureEventData } from '@nativescript/core';
+
+import { bind } from '../../src/bind.ts';
+import { nativeView } from '../../src/native-view.ts';
 
 const colors = ['red', 'green'];
 const when = new Date();
@@ -37,3 +42,19 @@ export const Refused = <template>
   {{! @glint-expect-error: a tap's data has no value }}
   <button {{on 'tap' checked}} />
 </template>;
+
+const fadeIn = (view: StackLayout): void => void view.animate({ opacity: 1 });
+const pressButton = (view: Button): string => view.text;
+
+export class Bindings extends Component {
+  @tracked name = '';
+
+  <template>
+    <textField {{bind this 'name'}} />
+    {{! @glint-expect-error: not a field of this component }}
+    <textField {{bind this 'nope'}} />
+    <stackLayout {{nativeView fadeIn}} />
+    {{! @glint-expect-error: a stackLayout's view isn't a Button }}
+    <stackLayout {{nativeView pressButton}} />
+  </template>
+}

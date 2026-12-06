@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createDocument, renderNative } from '../src/render.ts';
 import { FakeAdapter, type FakeView } from '../src/fake-adapter.ts';
-import { Composite, events, Form, instances, Tapper } from './fixtures.gts';
+import { Bound, Composite, events, Form, instances, Tapper } from './fixtures.gts';
 
 function render(component: object, root = 'stackLayout', platform: 'ios' | 'android' = 'ios') {
   const document = createDocument(new FakeAdapter(platform));
@@ -133,6 +133,75 @@ describe('events', () => {
     expect(events).toHaveLength(1);
     expect(events[0]!.eventName).toBe('tap');
     expect((events[0]!.currentTarget as unknown as { view: FakeView }).view).toBe(button);
+    result.destroy();
+  });
+});
+
+describe('bind, nativeView, platform blocks and gestures', () => {
+  it('keeps a field and its view in step both ways', async () => {
+    const { result } = render(Bound);
+    await renderSettled();
+    const view = result.view;
+    const bound = instances.bound!;
+
+    expect(view.byId('name').values.get('text')).toBe('Ada');
+    expect(view.byId('notify').values.get('checked')).toBe(true);
+    expect(view.byId('volume').values.get('value')).toBe(3);
+
+    // The user changes the views.
+    view.byId('name').type('Grace');
+    view.byId('notify').values.set('checked', false);
+    view.byId('notify').notify('checkedChange', { value: false });
+    view.byId('volume').notify('valueChange', { value: 7 });
+    await renderSettled();
+    expect([bound.name, bound.notify, bound.volume]).toEqual(['Grace', false, 7]);
+    expect(view.byId('summary').text).toBe('Grace false 7');
+
+    // The code changes the fields.
+    bound.name = 'Linus';
+    bound.volume = 1;
+    await renderSettled();
+    expect(view.byId('name').values.get('text')).toBe('Linus');
+    expect(view.byId('volume').values.get('value')).toBe(1);
+
+    const name = view.byId('name');
+    result.destroy();
+    await renderSettled();
+    expect(name.listenerCount).toBe(0);
+  });
+
+  it('hands out the native view, and lets go of it', async () => {
+    const { result } = render(Bound);
+    await renderSettled();
+    const bound = instances.bound!;
+    const summary = result.view.byId('summary');
+    expect(bound.views).toEqual([summary]);
+    result.destroy();
+    await renderSettled();
+    expect(bound.released).toEqual([summary]);
+  });
+
+  it('shows platform blocks on their platform only', async () => {
+    const ios = render(Bound, 'stackLayout', 'ios');
+    const android = render(Bound, 'stackLayout', 'android');
+    await renderSettled();
+    expect(ios.result.view.find((view) => view.props.get('id') === 'ios-only')).toBeDefined();
+    expect(ios.result.view.find((view) => view.props.get('id') === 'android-only')).toBeUndefined();
+    expect(android.result.view.find((view) => view.props.get('id') === 'android-only')).toBeDefined();
+    expect(android.result.view.find((view) => view.props.get('id') === 'ios-only')).toBeUndefined();
+    ios.result.destroy();
+    android.result.destroy();
+  });
+
+  it('passes gesture data through {{on}}', async () => {
+    const { result } = render(Bound);
+    await renderSettled();
+    const swipeable = result.view.byId('swipeable');
+    swipeable.notify('swipe', { direction: 2 });
+    swipeable.notify('swipe', { direction: 8 });
+    await renderSettled();
+    expect(instances.bound!.swipes).toEqual(['2', '8']);
+    expect(result.view.byId('swipes').text).toBe('2');
     result.destroy();
   });
 });
