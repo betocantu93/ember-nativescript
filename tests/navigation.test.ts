@@ -49,7 +49,9 @@ describe('Navigator', () => {
     expect(frame.top.byId('count').text).toBe('Count: 1');
     // The popped page let go of its views and listeners.
     expect(details.content).toBeUndefined();
-    expect(details.slot('actionBar')).toBeUndefined();
+    // Its own ActionBar is out; a page keeps a blank one, as NativeScript's does.
+    expect(details.slot('actionBar')).not.toBe(actionBar);
+    expect((details.slot('actionBar') as FakeView).slots.size).toBe(0);
     expect(details.listenerCount).toBe(0);
     expect(detailsViews.filter((view) => view !== details).some((view) => isInside(view, details))).toBe(false);
   });

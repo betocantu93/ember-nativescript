@@ -190,7 +190,13 @@ export class NativeScriptAdapter implements NativeAdapter<ViewBase> {
     }
   }
 
+  // A page always has an ActionBar (setting it to null throws): taking ours out puts back a blank one, as a page
+  // that never had one shows.
   setSlot(parent: ViewBase, property: string, child: ViewBase | null): void {
+    if (!child && parent instanceof Page && property === 'actionBar') {
+      parent.actionBar = new ActionBar();
+      return;
+    }
     const bag = parent as unknown as Bag;
     if (child || bag[property]) bag[property] = child ?? null;
   }

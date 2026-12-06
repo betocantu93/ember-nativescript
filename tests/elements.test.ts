@@ -119,7 +119,11 @@ describe('composite views', () => {
     await renderSettled();
     result.destroy();
     await renderSettled();
-    expect(result.view.slots.size).toBe(0);
+    // A page keeps an ActionBar, as NativeScript's does: a blank one.
+    expect([...result.view.slots.keys()]).toEqual(['actionBar']);
+    const bar = result.view.slot('actionBar') as FakeView;
+    expect(bar.props.size).toBe(0);
+    expect(bar.slots.size).toBe(0);
     expect(result.view.children).toEqual([]);
   });
 });

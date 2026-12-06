@@ -376,8 +376,12 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
     const current = parent.slots.get(property);
     if (current && !Array.isArray(current)) current.parent = null;
     if (!child) {
-      parent.slots.delete(property);
-      return;
+      // Like NativeScript's Page, which throws on a null ActionBar: the adapter has to put back a blank one.
+      if (parent.tag === 'page' && property === 'actionBar') child = new FakeView('actionBar');
+      else {
+        parent.slots.delete(property);
+        return;
+      }
     }
     if (child.parent) throw new Error(`<${child.tag}> already has a parent`);
     child.parent = parent;
