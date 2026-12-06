@@ -1,6 +1,6 @@
 {
   "name": "ember-nativescript-template",
-  "version": "0.1.2",
+  "version": "9.0.0",
   "description": "An Ember app on NativeScript: screens as .gts components, a recycling list, a service, Glint, and tests that run in Node.",
   "displayName": "Ember",
   "templateType": "App template",

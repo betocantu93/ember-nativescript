@@ -345,8 +345,10 @@ refuse. `pnpm build` writes `dist/` (JavaScript, declarations, the Glint types).
 `pnpm test` also runs the template's tests against this source, and `pnpm typecheck` checks the template, so a
 change that breaks a new app fails here.
 
-To publish a version, raise `version` in both package.json files (the root and `template/`, whose `ember-nativescript`
-range follows it), add it to CHANGELOG.md, then publish the package before the template, which depends on it:
+To publish a version, raise `version` in the root package.json and the `ember-nativescript` range in
+`template/package.json`, add it to CHANGELOG.md, then publish the package before the template, which depends on it. The
+template's own version follows NativeScript's major (9.x), as NativeScript's templates do: `ns create --template` without
+a version asks for `^<CLI major>.0.0`.
 
 ```bash
 npm publish
