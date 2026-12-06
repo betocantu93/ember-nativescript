@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createDocument, renderNative } from '../src/render.ts';
 import { FakeAdapter, type FakeView } from '../src/fake-adapter.ts';
-import { Composite, Form, instances } from './fixtures.gts';
+import { Composite, events, Form, instances, Tapper } from './fixtures.gts';
 
 function render(component: object, root = 'stackLayout', platform: 'ios' | 'android' = 'ios') {
   const document = createDocument(new FakeAdapter(platform));
@@ -121,5 +121,18 @@ describe('composite views', () => {
     await renderSettled();
     expect(result.view.slots.size).toBe(0);
     expect(result.view.children).toEqual([]);
+  });
+});
+
+describe('events', () => {
+  it("passes NativeScript's event data with the element as currentTarget", async () => {
+    const { result } = render(Tapper);
+    await renderSettled();
+    const button = result.view.byId('tapper');
+    button.notify('tap');
+    expect(events).toHaveLength(1);
+    expect(events[0]!.eventName).toBe('tap');
+    expect((events[0]!.currentTarget as unknown as { view: FakeView }).view).toBe(button);
+    result.destroy();
   });
 });

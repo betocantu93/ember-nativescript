@@ -274,8 +274,13 @@ export class NativeElement extends NativeParent {
     if (!byListener) this.#listeners.set(event, (byListener = new Map()));
     if (byListener.has(listener as Listener)) return;
 
-    const call: Listener =
+    const handle: Listener =
       typeof listener === 'function' ? listener : (data) => (listener as { handleEvent: Listener }).handleEvent(data);
+    // As on the web, the handler can tell which element it was added on.
+    const call: Listener = (data) => {
+      if (data !== null && typeof data === 'object') (data as { currentTarget?: unknown }).currentTarget = this;
+      handle(data);
+    };
     byListener.set(listener as Listener, call);
     if (this.view) this.#adapter.on(this.view, event, call);
   }

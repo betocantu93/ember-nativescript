@@ -106,3 +106,10 @@ export class Where extends Component {
     </stackLayout>
   </template>
 }
+
+/** Keeps the events its button gets. */
+export const events: Array<{ currentTarget: Element; eventName?: string }> = [];
+const keep = (event: { currentTarget: Element }): void => void events.push(event);
+export const Tapper = <template>
+  <stackLayout><button id='tapper' {{on 'tap' keep}} /></stackLayout>
+</template>;

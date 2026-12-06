@@ -8,7 +8,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build:android": "pnpm --filter ember-native-app build:android",
-    "build:ios": "pnpm --filter ember-native-app build:ios"
+    "build:ios": "pnpm --filter ember-native-app build:ios",
+    "glint": "ember-tsc --noEmit -p tsconfig.glint.json"
   },
   "dependencies": {
     "@glimmer/component": "^2.2.1",
@@ -28,7 +29,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./fake": "./src/fake-adapter.ts",
-    "./components/*": "./components/*"
+    "./components/*": "./components/*",
+    "./glint": "./types/glint.d.ts"
   },
   "packageManager": "pnpm@10.28.0"
 }

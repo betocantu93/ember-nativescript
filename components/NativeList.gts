@@ -9,13 +9,16 @@ import Component from '@glimmer/component';
 import { registerDestructor } from '@ember/destroyable';
 import { getOwner } from '@ember/owner';
 
+import type { ListView } from '@nativescript/core';
+
 import type { NativeElement } from '../src/dom.ts';
+import type { NativeElementFor } from '../types/glint.d.ts';
 import { bindListRows, type ListRows } from '../src/list.ts';
 import { modifier } from '../src/modifier.ts';
 
 interface Signature {
   Args: { items: readonly unknown[]; row: object };
-  Element: Element;
+  Element: NativeElementFor<'listView', ListView>;
 }
 
 export default class NativeList extends Component<Signature> {
