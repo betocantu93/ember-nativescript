@@ -59,6 +59,27 @@ Types: `ElementDefinition`, `Slot` (`{ property, list? }`).
 Types: `NativeAdapter`, `Listener`, `ListBinding`, `ListOptions`, `FrameHost`, `ShowOptions`, `ListRows`, `NativeRoot`,
 and for Glint, `NativeAttributes`, `NativeElementFor`, `NativeElementTagNameMap`, `NativeEvent`.
 
+## `ember-nativescript/application`
+
+Opt-in and experimental. See [With Ember's router](/guide/application).
+
+| Export                                                                         |                                                                                           |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `createNativeApplication({ modules?, Application?, url?, home? })`             | boots the Application on a phone, each route a screen. Returns a promise of a `RoutedApp` |
+| `createWebApplication({ modules?, Application?, url?, home?, into?, title? })` | the same in a browser, with the router's URLs                                             |
+| `startRoutedApp(document, host, options)`                                      | the lower level both use                                                                  |
+
+`RoutedApp`: `{ app, instance, router, navigator, urls, routed(), destroy() }`. Types: `StartApplicationOptions`,
+`WebApplicationOptions`, `RoutedApp`.
+
+## `ember-nativescript/application/testing`
+
+| Export                                                                 |                                                                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `startApplication({ modules?, Application?, url?, home?, platform? })` | the Application on fake views: `startApp`'s helpers plus `router`, `urls`, `visit(...)`, `back()` |
+
+Types: `ApplicationTestOptions`, `ApplicationTestApp`.
+
 ## `ember-nativescript/vite`
 
 | Export                                            |                                                                                                            |

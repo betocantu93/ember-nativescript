@@ -49,6 +49,7 @@ export default defineConfig({
           { text: 'Plugins and native APIs', link: '/guide/plugins' },
           { text: 'Tests without a phone', link: '/guide/testing' },
           { text: 'In a browser', link: '/guide/web' },
+          { text: "With Ember's router", link: '/guide/application' },
         ],
       },
       {

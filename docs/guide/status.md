@@ -29,6 +29,8 @@ ember-nativescript is at 0.2. The package and the template are published, and th
 - **`{{bind}}` on a device**: that the cursor stays put while typing.
 - **On the iPhone**: the GPS in Pace, haptics, and the template app.
 - **The web adapter** in Safari, iOS's browser and Firefox, and with thousands of rows.
+- **[With Ember's router](/guide/application)** on a device: its bundles build for iOS and Android and its tests
+  run in Node without `window` or `document`, but the Application hasn't booted under NativeScript's runtime.
 
 ## Known gaps
 

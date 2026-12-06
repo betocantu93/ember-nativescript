@@ -65,7 +65,13 @@ export async function startApp(main: object, options: StartAppOptions = {}): Pro
   const nav = new Navigator(document, frame, owner);
   owner.register('service:navigator', nav, { instantiate: false });
   nav.navigate(main, { args: options.args, name: 'main', animated: false });
+  const app = testApp(owner, nav, frame);
+  await app.settled();
+  return app;
+}
 
+/** The helpers of a TestApp, for an app already started on a fake Frame. */
+export function testApp(owner: NativeOwner, nav: Navigator, frame: FakeFrame): TestApp {
   const view = (target: Target): FakeView => (typeof target === 'string' ? app.find(target) : target);
   // The lists show the rows that fit (ten), as ListView does once laid out: their cells are then on the screen.
   const settled = async (): Promise<void> => {
@@ -109,6 +115,5 @@ export async function startApp(main: object, options: StartAppOptions = {}): Pro
     service: <T>(name: string) => owner.lookup(`service:${name}`) as T,
     settled,
   };
-  await settled();
   return app;
 }

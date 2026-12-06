@@ -46,6 +46,14 @@
       "types": "./dist/src/vitest.d.ts",
       "default": "./dist/src/vitest.js"
     },
+    "./application": {
+      "types": "./dist/src/application-entry.d.ts",
+      "default": "./dist/src/application-entry.js"
+    },
+    "./application/testing": {
+      "types": "./dist/src/application-testing.d.ts",
+      "default": "./dist/src/application-testing.js"
+    },
     "./web": {
       "types": "./dist/src/web.d.ts",
       "default": "./dist/src/web.js"
@@ -71,7 +79,8 @@
     "docs:dev": "pnpm --filter ember-nativescript-docs dev",
     "docs:build": "pnpm --filter ember-nativescript-docs build",
     "web:template": "vite -c web.template.config.ts",
-    "web:demo": "vite -c web.demo.config.ts"
+    "web:demo": "vite -c web.demo.config.ts",
+    "web:routed": "vite -c web.routed.config.ts"
   },
   "peerDependencies": {
     "@glimmer/component": "^2.0.0",

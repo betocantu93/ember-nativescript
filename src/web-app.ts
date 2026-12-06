@@ -9,6 +9,7 @@
 
 import { createOwner, type Modules, type NativeOwner, type ServiceEntry } from './owner.ts';
 import { Navigator } from './navigator.ts';
+import type { NativeDocument } from './dom.ts';
 import { createDocument } from './render.ts';
 import { WebAdapter } from './web-adapter.ts';
 import { WebFrameHost } from './web-host.ts';
@@ -36,30 +37,9 @@ export interface WebApp {
 }
 
 export function createWebApp(options: WebAppOptions): WebApp {
-  installStyles();
-  const container =
-    typeof options.into === 'string'
-      ? document.querySelector<HTMLElement>(options.into)
-      : (options.into ?? document.body);
-  if (!container) throw new Error(`[ember-nativescript] Nothing matches ${String(options.into)} to start the app in.`);
-
-  const adapter = new WebAdapter();
-  const nativeDocument = createDocument(adapter);
+  const { nativeDocument, frame } = mountWebShell(options.into);
   const owner = createOwner({ services: options.services, modules: options.modules });
   const router = new WebRouter(options.routes ?? {}, options.base);
-
-  const app = document.createElement('div');
-  app.className = 'ns-app ns-web ns-root';
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  const theme = (): void => {
-    app.classList.toggle('ns-dark', dark.matches);
-    app.classList.toggle('ns-light', !dark.matches);
-  };
-  theme();
-  dark.addEventListener('change', theme);
-  const frame = adapter.createView('frame')!;
-  app.append(frame);
-  container.append(app);
 
   const navigator = new Navigator(nativeDocument, new WebFrameHost(frame, router), owner);
   owner.register('service:navigator', navigator, { instantiate: false });
@@ -73,4 +53,27 @@ export function createWebApp(options: WebAppOptions): WebApp {
   }
 
   return { owner, navigator, router };
+}
+
+/** The app's element (light or dark, as the system is) with a frame in it, in `into`; and a document for its views. */
+export function mountWebShell(into?: HTMLElement | string): { nativeDocument: NativeDocument; frame: HTMLElement } {
+  installStyles();
+  const container = typeof into === 'string' ? document.querySelector<HTMLElement>(into) : (into ?? document.body);
+  if (!container) throw new Error(`[ember-nativescript] Nothing matches ${String(into)} to start the app in.`);
+
+  const adapter = new WebAdapter();
+  const nativeDocument = createDocument(adapter);
+  const app = document.createElement('div');
+  app.className = 'ns-app ns-web ns-root';
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const theme = (): void => {
+    app.classList.toggle('ns-dark', dark.matches);
+    app.classList.toggle('ns-light', !dark.matches);
+  };
+  theme();
+  dark.addEventListener('change', theme);
+  const frame = adapter.createView('frame')!;
+  app.append(frame);
+  container.append(app);
+  return { nativeDocument, frame };
 }

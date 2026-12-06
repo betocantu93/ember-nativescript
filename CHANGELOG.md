@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **With Ember's router (opt-in, experimental):** `ember-nativescript/application` boots a full Ember Application,
+  with a router, routes, `model()` hooks and controllers, and shows each route as a native screen: a transition pushes
+  a page with the route's template, given `@model` and `@controller`, and the system's back takes the router back.
+  `createNativeApplication` on a phone, `createWebApplication` in a browser (with the router's URLs), and
+  `startApplication` from `ember-nativescript/application/testing` in tests. Apps that don't import it don't change.
 - In the browser, `NativeList` recycles its cells as ListView does: only the rows on screen exist, rows of any height
   are measured as they show, and the list keeps what's on screen in place when rows above it change height.
 

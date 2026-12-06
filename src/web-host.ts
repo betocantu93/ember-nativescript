@@ -7,11 +7,19 @@ import type { FrameHost, ModalHostOptions, ShowOptions } from './navigator.ts';
 import { emit, emitLoaded } from './web-adapter.ts';
 import type { WebRouter } from './web-router.ts';
 
+/** What the host asks of a router: a WebRouter's routes table, or Ember's router in the full Application. */
+export type ScreenUrls = Pick<WebRouter, 'pathFor' | 'titleFor' | 'href'> & {
+  /** Shows the screen a URL names. May finish later, as Ember's router does: the host waits for it. */
+  open(pathname: string, options: { replace: boolean }): unknown;
+};
+
 type View = HTMLElement;
 
 interface Entry {
   page: View;
   backstackVisible: boolean;
+  /** The document's title on this screen, put back when a back shows it again. */
+  title?: string;
 }
 
 interface Modal {
@@ -43,7 +51,7 @@ export class WebFrameHost implements FrameHost<View> {
 
   constructor(
     readonly frame: View,
-    readonly router?: WebRouter,
+    readonly router?: ScreenUrls,
   ) {
     if (router) addEventListener('popstate', this.#onPopState);
   }
@@ -94,6 +102,7 @@ export class WebFrameHost implements FrameHost<View> {
 
     showing.page.inert = false;
     showing.page.classList.add('ns-current');
+    if (showing.title) document.title = showing.title;
     emit(leaving.page, 'navigatingFrom', { isBackNavigation: true });
     emit(showing.page, 'navigatingTo', { isBackNavigation: true });
 
@@ -173,12 +182,18 @@ export class WebFrameHost implements FrameHost<View> {
     if (state.depth < this.#stack.length) {
       while (this.#stack.length > Math.max(state.depth, 1)) this.#pop(this.#stack.length === state.depth + 1);
     } else if (state.depth > this.#stack.length) {
-      // Forward: open the screen the URL names again.
+      // Forward: open the screen the URL names again. Its history entry is already there, so the screen replaces it,
+      // whenever it arrives.
       this.#restoring = true;
-      try {
-        this.router?.open(location.pathname, { replace: false });
-      } finally {
+      const done = (): void => {
         this.#restoring = false;
+      };
+      let opening: unknown;
+      try {
+        opening = this.router?.open(location.pathname, { replace: false });
+      } finally {
+        if (isThenable(opening)) opening.then(done, done);
+        else done();
       }
     }
   };
@@ -193,7 +208,7 @@ export class WebFrameHost implements FrameHost<View> {
     if (replace) history.replaceState(state, '', this.router!.href(path));
     else history.pushState(state, '', this.router!.href(path));
     const title = this.router!.titleFor(options.screen);
-    if (title) document.title = title;
+    if (title) document.title = this.#stack.at(-1)!.title = title;
   }
 
   #state(depth: number, modal = false): HistoryState {
@@ -205,6 +220,9 @@ export class WebFrameHost implements FrameHost<View> {
     removeEventListener('popstate', this.#onPopState);
   }
 }
+
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+  value !== null && typeof value === 'object' && typeof (value as PromiseLike<unknown>).then === 'function';
 
 function prefersLessMotion(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
