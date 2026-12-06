@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 and template 9.2.0
+
+Upgrading from 0.2: nothing to change. The template only moves to `^0.3.0`; in an app made from it, bump
+`ember-nativescript` the same way.
 
 - **With Ember's router (opt-in, experimental):** `ember-nativescript/application` boots a full Ember Application,
   with a router, routes, `model()` hooks and controllers, and shows each route as a native screen: a transition pushes

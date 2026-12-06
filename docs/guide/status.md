@@ -1,6 +1,6 @@
 # Status and known gaps
 
-ember-nativescript is at 0.2. The package and the template are published, and the API may still change.
+ember-nativescript is at 0.3. The package and the template are published, and the API may still change.
 
 ## Proven
 

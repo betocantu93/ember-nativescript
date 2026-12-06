@@ -1,6 +1,6 @@
 {
   "name": "ember-nativescript",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Ember components rendering real native views on iOS and Android, through NativeScript.",
   "license": "MIT",
   "type": "module",
