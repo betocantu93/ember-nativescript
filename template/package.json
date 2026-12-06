@@ -1,18 +1,48 @@
 {
-  "name": "ember-nativescript-app",
-  "private": true,
+  "name": "ember-nativescript-template",
+  "version": "0.1.2",
+  "description": "An Ember app on NativeScript: screens as .gts components, a recycling list, a service, Glint, and tests that run in Node.",
+  "displayName": "Ember",
+  "templateType": "App template",
+  "license": "MIT",
   "main": "src/app.ts",
   "type": "module",
+  "keywords": [
+    "nativescript",
+    "template",
+    "ember",
+    "glimmer",
+    "category-general"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/betocantu93/ember-nativescript.git",
+    "directory": "template"
+  },
+  "homepage": "https://github.com/betocantu93/ember-nativescript#readme",
+  "files": [
+    "src",
+    "tests",
+    "hooks",
+    "tools",
+    "nativescript.config.ts",
+    "vite.config.mts",
+    "vitest.config.mts",
+    "tsconfig.json",
+    "pnpm-workspace.yaml",
+    "README.md"
+  ],
   "scripts": {
     "ios": "ns run ios",
     "android": "ns run android",
+    "test": "vitest run",
     "typecheck": "ember-tsc --noEmit"
   },
   "dependencies": {
     "@glimmer/component": "^2.2.1",
     "@nativescript/core": "~9.1.4",
     "@valor/nativescript-websockets": "^2.0.2",
-    "ember-nativescript": "^0.1.0",
+    "ember-nativescript": "^0.1.2",
     "ember-source": "~7.4.2"
   },
   "devDependencies": {
@@ -23,6 +53,7 @@
     "@nativescript/vite": "^8.0.24",
     "typescript": "~5.9.3",
     "vite": "^8.3.0",
-    "vite-plugin-ember-gts": "^0.1.0"
+    "vite-plugin-ember-gts": "^0.1.0",
+    "vitest": "^5.1.1"
   }
 }

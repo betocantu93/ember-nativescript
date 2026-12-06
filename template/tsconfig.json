@@ -11,5 +11,5 @@
     "types": ["ember-source/types"],
     "lib": ["ES2023", "DOM"]
   },
-  "include": ["src/**/*.ts", "src/**/*.gts"]
+  "include": ["src/**/*.ts", "src/**/*.gts", "tests/**/*.ts"]
 }

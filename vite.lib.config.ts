@@ -27,7 +27,10 @@ export default defineConfig({
       entry: {
         'src/index': 'src/index.ts',
         'src/fake-adapter': 'src/fake-adapter.ts',
+        'src/testing': 'src/testing.ts',
+        'src/testing-core': 'src/testing-core.ts',
         'src/vite': 'src/vite.ts',
+        'src/vitest': 'src/vitest.ts',
       },
     },
     rolldownOptions: {

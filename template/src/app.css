@@ -1,9 +1,61 @@
-.home {
-  padding: 16;
+/* NativeScript CSS: a subset of the web's, in device-independent pixels without units. */
+
+.new {
+  padding: 12 16;
+}
+
+.new textField {
+  font-size: 17;
+}
+
+.left {
+  padding: 0 16 8 16;
+  color: #8a8a8e;
+  font-size: 13;
+}
+
+.todo {
+  padding: 14 16;
+}
+
+.check {
+  width: 28;
+  font-size: 18;
+  color: #e04e39;
+}
+
+.todo-title {
+  font-size: 17;
+}
+
+.done .todo-title {
+  color: #8a8a8e;
+  text-decoration: line-through;
+}
+
+.detail {
+  padding: 24 16;
 }
 
 .title {
-  font-size: 24;
+  font-size: 26;
   font-weight: bold;
-  margin-bottom: 12;
+}
+
+.status {
+  margin: 8 0 24 0;
+  color: #8a8a8e;
+}
+
+.primary {
+  background-color: #e04e39;
+  color: white;
+  border-radius: 10;
+  font-weight: bold;
+  margin-top: 8;
+}
+
+.danger {
+  color: #e04e39;
+  margin-top: 8;
 }

@@ -1,0 +1,11 @@
+{
+  "//": "Only for this repository's typecheck: the template against ember-nativescript's source. Not shipped.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "ember-nativescript": ["../src/index.ts"],
+      "ember-nativescript/testing": ["../src/testing.ts"],
+      "ember-nativescript/glint": ["../types/glint.d.ts"]
+    }
+  }
+}

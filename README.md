@@ -26,28 +26,28 @@ export default class Home extends Component<{ Args: { nav: Navigator } }> {
 }
 ```
 
-**Status:** everything below is tested in Node against an in-memory toolkit, typechecked against @nativescript/core,
-and bundles for both platforms with @nativescript/vite. On the iOS simulator the demo boots and renders its first
-screen; the rest is unverified on a device; see [Proven and unverified](#proven-and-unverified).
+**Status:** early (0.1). Everything below is tested in Node against an in-memory toolkit, typechecked against
+@nativescript/core, and bundles for both platforms with @nativescript/vite. On iOS it runs: the demo on the simulator,
+and Pace (`run/`: MapKit, the GPS, animations, navigation) on an iPhone. Android hasn't run yet, nor a release build;
+see [Proven and unverified](#proven-and-unverified).
 
 ## Start an app
 
-`template/` is an app with a screen, a second one, a service and Glint set up. Until it is published on its own, copy
-it, then add the native resources every NativeScript app has:
-
 ```bash
-cp -r template my-app && cd my-app && pnpm install
+ns create my-app --template ember-nativescript-template
 ```
 
 ```bash
-ns create resources --template @nativescript/template-blank-ts && cp -r resources/App_Resources . && rm -rf resources
+cd my-app && ns run ios
 ```
 
-```bash
-pnpm ios
-```
+The template is a small to-do app: three screens as .gts components, a recycling list, a service kept with
+ApplicationSettings, Glint, and tests that run in Node (`npm test`). `ns create` gives it the app id you pass with
+`--appid` and NativeScript's default App_Resources. Don't name the app's folder `app`: NativeScript names the iOS binary
+after it, and the app's JavaScript goes in an `app` folder inside the bundle, so Xcode fails with "Multiple commands
+produce …/app.app/app".
 
-Don't name the app's folder `app`: NativeScript names the iOS binary after it, and the app's JavaScript goes in an `app` folder inside the bundle, so Xcode fails with "Multiple commands produce …/app.app/app".
+An app is a first screen and its services:
 
 ```ts
 // src/app.ts
@@ -237,6 +237,39 @@ anything per item belongs on the item. `components/Contacts.gts` is a thousand c
 `components/Feed.gts` an endless feed of day headers and posts; `tests/list.test.ts` scrolls them through a fake list
 that recycles the way ListView does.
 
+## Tests without a phone
+
+An app's screens run in Node: they render into fake views that keep their properties, children and listeners, in a
+fake Frame that navigates as NativeScript's does.
+
+```ts
+import { startApp } from 'ember-nativescript/testing';
+
+const app = await startApp(Home, { services: { todos: Todos } });
+await app.type('#draft', 'Buy milk');
+await app.tap('#add');
+expect(app.findAll('.todo-title')[0]!.text).toBe('Buy milk');
+
+await app.tapRow('#list', 0);
+expect(app.find('#title').text).toBe('Buy milk');
+await app.back();
+```
+
+```ts
+// vitest.config.mts
+import { defineConfig } from 'vitest/config';
+import { emberTestConfig } from 'ember-nativescript/vitest';
+
+export default defineConfig(emberTestConfig());
+```
+
+- `find` and `findAll` take `#id`, `.class` or a tag; a miss throws with the screen printed as XML (`app.page.toXML()`).
+- `tap`, `type`, `fire`, `tapRow` and `back` wait for Ember to re-render, then lay out the screen's lists as the
+  phone's next frame would, so the rows that fit are on screen.
+- `emberTestConfig` compiles .gts and decorators, and stands a stub in for @nativescript/core: its views, `isIOS`,
+  `Application`, and an in-memory `ApplicationSettings`. Native code (animations, the GPS, a plugin's view) doesn't run
+  in Node; stub it with `vi.mock`. `{{nativeView}}` callbacks get the fake view.
+
 ## Compared with NativeScript-Vue
 
 From NativeScript-Vue 3's features as commonly documented; not re-checked against its current documentation.
@@ -252,9 +285,9 @@ From NativeScript-Vue 3's features as commonly documented; not re-checked agains
 | Platform blocks                     | `<ios>`, `<android>`, `ios:` attributes | `<IOS>`, `<Android>`, `ios:` attributes                              |
 | Recycling list, several row kinds   | `<ListView>` with `v-template` and `if` | `NativeList` with `@rows` and `@rowKind`                             |
 | Dependency injection                | `provide`/`inject`, plugins             | services and `@service`, as in any Ember app                         |
-| Tests without a device              | —                                       | a fake toolkit that runs in Node and prints the tree as XML          |
+| Tests without a device              | —                                       | `startApp` in Node: tap, type, navigate, lists; the tree as XML      |
 | HMR that keeps state                | yes                                     | no                                                                   |
-| Runs on devices, community, plugins | years of it                             | not run on a device yet                                              |
+| Runs on devices, community, plugins | years of it                             | runs on an iPhone; Android and community plugins untried             |
 
 ## Layout
 
@@ -273,10 +306,12 @@ From NativeScript-Vue 3's features as commonly documented; not re-checked agains
     bind.ts, native-view.ts  the {{bind}} and {{nativeView}} modifiers
     modifier.ts              a modifier from a function, on Ember's public modifier manager API
     fake-adapter.ts          in-memory views and frame for tests in Node; prints the tree as XML
+    testing.ts               startApp(): an app on the fake views, with tap, type, back and lists laid out
+    testing-core.ts, vitest.ts  the @nativescript/core stub, and the Vitest config that uses it
     nativescript-adapter.ts  the real adapter on @nativescript/core (typechecked, not run here)
   types/glint.d.ts           Glint types for native tags, attributes and events
   components/                NativeList, NativeFrame, Platform (the package); the rest are the demo's screens
-  template/                  a starter app
+  template/                  the starter app published as ember-nativescript-template (its tests run in pnpm test)
   tests/                     vitest against the fake adapter; tests/types is checked by Glint
   demo/                      the demo on @nativescript/vite, booting components/Home.gts
   run/                       Pace, a running app: MapKit, GPS, haptics and animations from JavaScript (see run/README.md)
@@ -306,6 +341,20 @@ navigation with the system back, modals, lists recycling, and that destroying a 
 listeners behind. They run in Node with no `window` or `document` global, which is also the situation on a device.
 `pnpm typecheck` runs Glint, including `tests/types/elements.gts`, which checks what the native types accept and
 refuse. `pnpm build` writes `dist/` (JavaScript, declarations, the Glint types).
+
+`pnpm test` also runs the template's tests against this source, and `pnpm typecheck` checks the template, so a
+change that breaks a new app fails here.
+
+To publish a version, raise `version` in both package.json files (the root and `template/`, whose `ember-nativescript`
+range follows it), add it to CHANGELOG.md, then publish the package before the template, which depends on it:
+
+```bash
+npm publish
+```
+
+```bash
+cd template && npm publish
+```
 
 `pnpm build:android` and `pnpm build:ios` bundle the demo app in `demo/`, `pnpm build:run:android` and
 `pnpm build:run:ios` the running app in `run/`. Running them needs the platform SDKs; `demo/` also needs the native
@@ -345,7 +394,6 @@ a device, so the shim's element class stands in for it.
   adapter and silently keep the last one on a device.
 - HMR keeps no state, and there is no error overlay on the device.
 - CSS is NativeScript's subset; styles are NativeScript's, not a web app's.
-- The template isn't published as a package, so `ns create --template` can't fetch it yet.
 
 ## Proven and unverified
 
@@ -354,20 +402,21 @@ components compile with vite-plugin-ember-gts for the tests, the package and the
 with @nativescript/vite produces Android and iOS bundles; the packed tarball installed into a clean copy of the
 template builds for both platforms and passes Glint, which catches wrong attributes there.
 
-Not verified (no Android SDK, emulator, KVM or Xcode in this container):
+Run on a device: Pace (`run/`) on an iPhone, under `ns run ios` with HMR: its home screen with Core Animation, taps,
+navigation with a transition to the run screen, and MapKit drawing a route; an error in a `{{nativeView}}` callback
+reaching the terminal while the screen keeps working. `ns create --template` with the packed template, then its tests
+and both bundles, on Linux with the NativeScript CLI 9.1.2.
 
-- Beyond the demo's first screen on the iOS simulator: Android, a device, and the rest of what's below.
-- `run/` on a device or simulator: MapKit, the GPS delegate, haptics and the Android canvas are written against the
-  platforms' APIs and bundle, but haven't run. Its screens and services are tested in Node (`tests/run-app.test.ts`).
-- The NativeScript adapter at runtime. It typechecks against @nativescript/core 9.1.4, but string conversion of every
-  static property, assigning a CSS string to `style`, `insertChild` order on each layout, and the slot setters
-  (`actionItems` rebuilt through `addItem`/`removeItem`, `spans` spliced) are assumed from how NativeScript's XML
-  builder does it.
-- Navigation and modals on a device: the tests drive a fake Frame that fires `navigatedTo` and `navigatedFrom` as
-  NativeScript's source does; that the real Frame fires them in that order on both platforms, that a Frame inside a
-  TabView shows its first page, and that `closeCallback` fires once on a swipe-down dismissal, is unverified.
-- `NativeList` on a device: that `itemLoading` hands over the template's StackLayout, that `itemTemplateSelector` gets
-  the index as NativeScript's source says, that a cell updated in the event is measured with its new content, and how
-  scrolling a thousand rows feels.
+Not verified:
+
+- Android: neither the demo nor Pace has run on an emulator or a device.
+- A release build (`ns build --release`), and startup time and binary size on a device.
+- Modals on a device, including `closeCallback` firing once on a swipe-down dismissal, and a Frame inside a TabView
+  showing its first page.
+- The NativeScript adapter's less common paths: assigning a CSS string to `style`, the slot setters (`actionItems`
+  rebuilt through `addItem`/`removeItem`, `spans` spliced), and `insertChild` order on every layout.
+- `NativeList` with a thousand rows on a device: that a cell updated in `itemLoading` is measured with its new
+  content, and how scrolling feels.
 - `{{bind}}` on a device: that setting `text` only when it differs keeps the cursor where it is while typing.
-- Performance: startup, bundle size on device.
+- On the iPhone, still: the GPS in Pace, the countdown since `{{nativeView}}` waits for `loaded`, haptics, and the
+  template app itself.

@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.2
+
+0.1.1 was never published; this is everything since 0.1.0.
+
+- `ember-nativescript/testing`: `startApp()` runs an app's screens in Node on fake views, with `tap`, `type`, `fire`,
+  `tapRow`, `back`, `find` and `findAll`, and lays out lists after each step so their rows are on screen.
+- `ember-nativescript/vitest`: `emberTestConfig()`, Vitest with .gts, decorators and a stub for @nativescript/core
+  (including an in-memory `ApplicationSettings`).
+- `ember-nativescript/vite`: `emberConfig()`, NativeScript's Vite config with .gts, and Ember kept out of the HMR
+  vendor bundle so `ns run` works.
+- `{{nativeView}}` waits for the view's `loaded` when its native view doesn't exist yet (a page being navigated to):
+  core's animations read `nativeView.layer` and failed there. A callback that throws is logged, and the rest of the
+  template still renders; before, the modifiers after it (a button's `{{on 'tap'}}`) never installed.
+- `{{nativeView}}` types the view as NativeScript's `View` on tags HTML also has (`label`, `button`…).
+- A page whose `<actionBar>` goes away gets a blank one; NativeScript throws on `actionBar = null`.
+- The template is published as `ember-nativescript-template`: `ns create my-app --template ember-nativescript-template`
+  makes a to-do app with a list, a service, navigation, Glint and tests.
+- The template and demos use the 9.1 runtimes (`@nativescript/ios` 9.1.1 has the module loader HMR needs) and
+  `@valor/nativescript-websockets`, which HMR imports.
