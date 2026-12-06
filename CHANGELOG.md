@@ -1,5 +1,12 @@
 # Changelog
 
+## Template 9.0.2
+
+- With pnpm, the app quit at launch under `ns run`: @nativescript/vite serves packages from `node_modules/<name>`, and
+  pnpm doesn't put a dependency's own dependencies there, so source-map-js (loaded by core's inspector) and
+  decorator-transforms (what `@tracked` compiles to) answered 404. The template sets `shamefullyHoist: true`, a flat
+  node_modules like npm's. npm installs were not affected. The package itself is unchanged (still 0.1.2).
+
 ## 0.1.2
 
 0.1.1 was never published; this is everything since 0.1.0.

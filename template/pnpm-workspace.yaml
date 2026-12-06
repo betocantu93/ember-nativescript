@@ -9,3 +9,8 @@ onlyBuiltDependencies:
   - '@nativescript/core'
   - '@parcel/watcher'
   - esbuild
+
+# A flat node_modules, as npm makes. In `ns run`'s live reload, @nativescript/vite serves packages from
+# node_modules/<name>, but pnpm keeps a dependency's own dependencies elsewhere: the app quit at launch on a 404 for
+# source-map-js (which core's inspector loads) and decorator-transforms (what @tracked compiles to).
+shamefullyHoist: true
