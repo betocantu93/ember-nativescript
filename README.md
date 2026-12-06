@@ -28,7 +28,7 @@ export default class Home extends Component<{ Args: { nav: Navigator } }> {
 
 **Docs:** https://betocantu93.github.io/ember-nativescript/
 
-**Status:** early (0.1). Everything below is tested in Node against an in-memory toolkit, typechecked against
+**Status:** early (0.2). Everything below is tested in Node against an in-memory toolkit, typechecked against
 @nativescript/core, and bundles for both platforms with @nativescript/vite. On iOS it runs: the demo on the simulator,
 and Pace (`run/`: MapKit, the GPS, animations, navigation) on an iPhone. Android hasn't run yet, nor a release build;
 see [Proven and unverified](#proven-and-unverified).

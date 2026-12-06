@@ -35,6 +35,6 @@ Against NativeScript-Vue, feature by feature: [Compared with NativeScript-Vue](/
 
 ## Status
 
-Early (0.1). Everything is tested in Node against an in-memory toolkit, typechecked against @nativescript/core, and
+Early (0.2). Everything is tested in Node against an in-memory toolkit, typechecked against @nativescript/core, and
 bundles for both platforms. On iOS it runs, on the simulator and on an iPhone (see [Pace](/guide/pace)). Android
 hasn't run yet, nor a release build. [Status and known gaps](/guide/status) has the details.

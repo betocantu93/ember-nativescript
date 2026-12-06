@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 and template 9.1.0
+
+Upgrading an app from 0.1: nothing to change for the phone. For the browser, copy `index.html`, `vite.web.config.mts`
+and `src/main.web.ts` from the template, and add its `web` and `build:web` scripts.
 
 - **In a browser (experimental):** `ember-nativescript/web` and `ember-nativescript/vite-web` run the same app on HTML
   elements. A routes table gives screens URLs; the browser's back and forward move between screens and close modals,

@@ -8,7 +8,7 @@ It's for sharing a screen as a link, demos, previews and QA without a simulator.
 the browser shows the phone app, at a phone's width on a desktop.
 
 ::: warning Experimental
-The web adapter is new and its API may change. It isn't in 0.1.2 on npm; it ships in the next release. Native code
+The web adapter is new and its API may change. It's in ember-nativescript 0.2.0 and the template 9.1.0. Native code
 (a plugin's views, UIKit, the Android SDK) has no web version: see [Native code](#native-code).
 :::
 
@@ -25,7 +25,9 @@ npm run build:web
 ```
 
 `npm run web` serves the app with Vite and reloads it as you save. `npm run build:web` writes a static site to
-`dist-web/`, which any static host serves.
+`dist-web/`, which any static host serves. For links to a screen (`/todos/4`) to open, the host has to answer every
+path with `index.html`, as single-page apps need: on GitHub Pages, a copy of it named `404.html`; on Netlify, a
+`/* /index.html 200` rewrite.
 
 Three files do it:
 
