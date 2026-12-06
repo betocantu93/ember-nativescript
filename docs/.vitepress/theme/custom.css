@@ -1,0 +1,16 @@
+/* Ember's orange as the brand, in place of VitePress's indigo. */
+:root {
+  --vp-c-brand-1: #c8381f;
+  --vp-c-brand-2: #e04e39;
+  --vp-c-brand-3: #e04e39;
+  --vp-c-brand-soft: rgba(224, 78, 57, 0.14);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #e04e39 30%, #f5a524);
+}
+
+.dark {
+  --vp-c-brand-1: #f2735f;
+  --vp-c-brand-2: #e85d48;
+  --vp-c-brand-3: #c8381f;
+  --vp-c-brand-soft: rgba(242, 115, 95, 0.16);
+}

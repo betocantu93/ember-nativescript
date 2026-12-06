@@ -1,5 +1,6 @@
 packages:
   - demo
+  - docs
   - run
 
 # Install scripts pnpm may run: @nativescript/core installs the NativeScript CLI's hooks, esbuild and

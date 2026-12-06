@@ -1,0 +1,89 @@
+# API
+
+## `ember-nativescript`
+
+### Starting an app
+
+| Export                                                  |                                                                                                                                               |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createNativeApp({ main, args?, services?, modules? })` | starts the app: owner, Frame, the `navigator` service, the first screen. Returns `{ owner, navigator }`                                       |
+| `Navigator`                                             | `navigate`, `back`, `showModal`, `closeModal`; tracked `depth`, `current`, `modals`, `canGoBack`. See [Screens and modals](/guide/navigation) |
+| `createOwner({ services?, modules? })`                  | an owner for `@service` and `getOwner`, without `@ember/application`                                                                          |
+
+Types: `NativeAppOptions`, `NativeApp`, `NavigateOptions`, `ModalOptions`, `CreateOwnerOptions`, `NativeOwner`,
+`ServiceEntry`.
+
+### Components
+
+| Export           |                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `NativeList`     | a recycling `ListView`: `@items`, `@row` or `@rows` with `@rowKind`, `@onItemTap`, `@onLoadMore`. See [Long lists](/guide/lists)         |
+| `NativeFrame`    | a Frame with a navigator of its own: `@main`, `@args`, `@name`, `@onNavigator`. See [A frame per tab](/guide/navigation#a-frame-per-tab) |
+| `IOS`, `Android` | render their block on one platform. See [Platforms](/guide/platforms)                                                                    |
+
+### Modifiers
+
+| Export         |                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `bind`         | `{{bind target 'field' property?=}}`: two-way binding. See [bind](/guide/modifiers#two-way-binding) |
+| `nativeView`   | `{{nativeView fn}}`: hands the view to `fn` once it exists; a returned function runs on teardown    |
+| `modifier(fn)` | a function-based modifier, on Ember's public modifier manager API                                   |
+
+### Platforms
+
+| Export                   |                                                            |
+| ------------------------ | ---------------------------------------------------------- |
+| `isIOS()`, `isAndroid()` | which platform the app runs on                             |
+| `platform()`             | `'ios'`, `'android'`, or `undefined` before the app starts |
+
+### Elements
+
+| Export                                      |                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `registerElement(tag, create, definition?)` | adds a plugin's view as a tag. `definition.childSlot` says which property children go into. See [Plugins](/guide/plugins) |
+| `defineElement(tag, definition)`            | the slot rules alone: `childSlot`, and `slotIn` for where this tag goes inside a given parent                             |
+
+Types: `ElementDefinition`, `Slot` (`{ property, list? }`).
+
+### Lower level
+
+| Export                                                       |                                                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `renderNative(component, { document, root, args?, owner? })` | renders a component into a new root view. Returns a `NativeRoot` with `view`, `element` and `destroy()` |
+| `createDocument(adapter)`                                    | a `NativeDocument` on an adapter                                                                        |
+| `NativeScriptAdapter`                                        | the adapter on @nativescript/core                                                                       |
+| `NativeDocument`, `NativeElement`                            | the DOM Glimmer builds with                                                                             |
+| `bindListRows`                                               | the cell renders behind `NativeList`                                                                    |
+| `FrameNavigationHost`                                        | a NativeScript Frame as a navigator's host                                                              |
+
+Types: `NativeAdapter`, `Listener`, `ListBinding`, `ListOptions`, `FrameHost`, `ShowOptions`, `ListRows`, `NativeRoot`,
+and for Glint, `NativeAttributes`, `NativeElementFor`, `NativeElementTagNameMap`, `NativeEvent`.
+
+## `ember-nativescript/vite`
+
+| Export                                            |                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `emberConfig({ mode, projectRoot? }, overrides?)` | @nativescript/vite's TypeScript config, vite-plugin-ember-gts, and Ember kept out of the HMR vendor bundle |
+| `emberVendorExcludes(projectRoot)`                | the packages `emberConfig` keeps out of the vendor bundle                                                  |
+
+## `ember-nativescript/glint`
+
+Import it once in a `.d.ts` file for typed tags, attributes and events. Extend `NativeElementTagNameMap` for a plugin's
+view. See [Types with Glint](/guide/types).
+
+## `ember-nativescript/testing`
+
+| Export                                                      |                                                                              |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `startApp(main, { args?, services?, modules?, platform? })` | the app on fake views. See [Tests without a phone](/guide/testing)           |
+| `FakeView`, `FakeFrame`                                     | the fake views and frame                                                     |
+| `FAKE_TAGS`                                                 | tags the fake adapter knows                                                  |
+| `FAKE_UNLOADED_TAGS`                                        | tags whose fake views start not loaded, to test code that waits for `loaded` |
+
+Types: `StartAppOptions`, `TestApp`, `Target`.
+
+## `ember-nativescript/vitest`
+
+| Export                        |                                                                     |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `emberTestConfig(overrides?)` | Vitest with .gts, decorators, Node, and the @nativescript/core stub |

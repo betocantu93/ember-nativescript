@@ -4,7 +4,7 @@
   "description": "Ember components rendering real native views on iOS and Android, through NativeScript.",
   "license": "MIT",
   "type": "module",
-  "homepage": "https://github.com/betocantu93/ember-nativescript#readme",
+  "homepage": "https://betocantu93.github.io/ember-nativescript/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/betocantu93/ember-nativescript.git"
@@ -59,7 +59,9 @@
     "build:ios": "pnpm build && pnpm --filter ember-nativescript-demo build:ios",
     "build:run:android": "pnpm build && pnpm --filter ember-nativescript-run build:android",
     "build:run:ios": "pnpm build && pnpm --filter ember-nativescript-run build:ios",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build",
+    "docs:dev": "pnpm --filter ember-nativescript-docs dev",
+    "docs:build": "pnpm --filter ember-nativescript-docs build"
   },
   "peerDependencies": {
     "@glimmer/component": "^2.0.0",
