@@ -23,7 +23,7 @@ declare const CLLocationCoordinate2D: any;
 declare const CLLocationCoordinate2DMake: any;
 declare const UIColor: any;
 declare const UIUserInterfaceStyle: any;
-declare const UIEdgeInsetsMake: any;
+declare const UIEdgeInsets: any;
 declare const NSObject: any;
 declare const CGRectZero: any;
 declare const interop: any;
@@ -99,14 +99,14 @@ export class MapView extends View {
 
     const last = route.at(-1)!;
     if (route.length > 1) {
-      const coordinates = new interop.Reference(
-        CLLocationCoordinate2D,
-        interop.alloc(interop.sizeof(CLLocationCoordinate2D) * route.length),
-      );
+      // A C array of coordinates: written through a Reference over the buffer, but handed to MapKit as the pointer
+      // itself. Passing the Reference makes the runtime allocate room for one struct and fail writing into it.
+      const buffer = interop.alloc(interop.sizeof(CLLocationCoordinate2D) * route.length);
+      const coordinates = new interop.Reference(CLLocationCoordinate2D, buffer);
       route.forEach(([latitude, longitude], index) => {
         coordinates[index] = CLLocationCoordinate2DMake(latitude, longitude);
       });
-      map.addOverlay(MKPolyline.polylineWithCoordinatesCount(coordinates, route.length));
+      map.addOverlay(MKPolyline.polylineWithCoordinatesCount(buffer, route.length));
     }
     map.addOverlay(MKCircle.circleWithCenterCoordinateRadius(CLLocationCoordinate2DMake(last[0], last[1]), 9));
     map.removeOverlays(previous);
@@ -118,7 +118,11 @@ export class MapView extends View {
       this.#framed = true;
     } else if (route.length > 1) {
       const line = map.overlays.firstObject;
-      map.setVisibleMapRectEdgePaddingAnimated(line.boundingMapRect, UIEdgeInsetsMake(48, 40, 48, 40), false);
+      map.setVisibleMapRectEdgePaddingAnimated(
+        line.boundingMapRect,
+        new UIEdgeInsets({ top: 48, left: 40, bottom: 48, right: 40 }),
+        false,
+      );
     }
   }
 
