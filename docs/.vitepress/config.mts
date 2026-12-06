@@ -27,6 +27,7 @@ export default defineConfig({
         text: 'Introduction',
         items: [
           { text: 'What it is', link: '/guide/' },
+          { text: 'Two ways: screens or routes', link: '/guide/two-ways' },
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Compared with NativeScript-Vue', link: '/guide/vs-nativescript-vue' },
         ],

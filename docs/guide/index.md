@@ -17,8 +17,19 @@ What you write is a normal Ember app, minus the browser:
 - **The platform's APIs** from JavaScript: UIKit, MapKit, CoreLocation and the Android SDK are reachable directly, as
   in any NativeScript app.
 
-What you don't get: routes and the router, HTML elements, and anything that needs a browser's `window` or `document`.
-Screens are components you navigate to with a [navigator](/guide/navigation).
+What you don't get: HTML elements, and anything that needs a browser's `window` or `document`.
+
+## Two ways to build an app
+
+You choose how the app moves between screens, and both are supported:
+
+- **Screens:** a screen is a component, and you open it with the [navigator](/guide/navigation):
+  `nav.navigate(Todo, { args: { todo } })`. As in NativeScript-Vue. The template starts this way.
+- **Routes (opt-in):** a full Ember Application, with the [router](/guide/application), routes, `model()` hooks and
+  controllers. Each route is a screen: `router.transitionTo('todos.todo', 42)`. As in an Ember web app.
+
+Either way each screen is a native page, the system's back pops it, and the views, lists, services, tests and the
+browser version are the same. [Two ways: screens or routes](/guide/two-ways) compares them and helps you choose.
 
 The same app also runs [in a browser](/guide/web), experimentally: a web adapter draws the views with HTML elements and
 gives each screen a URL. It's for links, demos and previews, not for building a website.

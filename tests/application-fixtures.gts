@@ -136,6 +136,9 @@ export const LoginTemplate = <template>
   <label id='login' text='Sign in first' />
 </template>;
 
+// Not a route: a modal the navigator shows over any screen.
+export const NoteModal = <template><label id='note' text='A note' /></template>;
+
 import { fn } from '@ember/helper';
 
 export const modules = {

@@ -1,7 +1,8 @@
 # Screens and modals
 
-There are no routes. A screen is a component, and the navigator puts it on a NativeScript page in the app's `Frame`.
-(If you want Ember's router, routes and `model()` hooks, see [With Ember's router](/guide/application).)
+A screen is a component, and the navigator puts it on a NativeScript page in the app's `Frame`. This is the screens
+way; for routes, see [With Ember's router](/guide/application), and [Two ways](/guide/two-ways) to choose. With routes,
+the navigator is still there for modals and for screens without a URL.
 
 ## The navigator
 

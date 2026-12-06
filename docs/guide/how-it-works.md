@@ -44,6 +44,11 @@ class stands in for it.
   router, no classic container.
 - **The navigator** renders each screen into a `page` with `renderNative`, shows it in a NativeScript `Frame`, and
   destroys the render when the page leaves going back.
+- **With routes** (`ember-nativescript/application`, opt-in), a real Ember Application boots as FastBoot boots one,
+  without rendering (`shouldRender: false`, location `none`): the router runs and Ember's renderer doesn't. On each
+  `routeDidChange` the leaf route's template goes to the navigator as a screen, with `@model` and `@controller`; when a
+  page leaves by a back, the router transitions to the URL of the page now on top. See
+  [With Ember's router](/guide/application).
 - **NativeList** gives each ListView cell a render root of its own and updates its tracked `@item` when the cell is
   recycled.
 

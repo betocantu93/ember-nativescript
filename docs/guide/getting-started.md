@@ -69,6 +69,11 @@ createNativeApp({ main: Home, services: { todos: Todos } });
 `createNativeApp` makes an owner for services, a NativeScript `Frame` and a [navigator](/guide/navigation), registers
 the navigator as the `navigator` service, and shows `main` as the first screen.
 
+::: tip Screens or routes
+The template opens screens with the navigator. If you'd rather use Ember's router, with routes and `model()` hooks,
+start it with `createNativeApplication` instead: see [Two ways: screens or routes](/guide/two-ways).
+:::
+
 ## The bundler
 
 ```ts

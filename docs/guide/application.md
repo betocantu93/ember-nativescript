@@ -1,8 +1,8 @@
 # With Ember's router (opt-in)
 
-Experimental. By default there are no routes: a screen is a component and the [navigator](/guide/navigation) pushes
-it. If you'd rather have a full Ember Application, with a router, routes and `model()` hooks, controllers and query
-params, `ember-nativescript/application` boots one and shows each route as a native screen.
+The routes way: `ember-nativescript/application` boots a full Ember Application, with a router, routes and `model()`
+hooks, controllers and query params, and shows each route as a native screen. The other way, the default, opens
+screens with the [navigator](/guide/navigation); [Two ways](/guide/two-ways) compares them. This one is experimental.
 
 Nothing changes on the phone: each screen is still a page in NativeScript's Frame, pushed with its animation, and the
 system's back (Android's button, iOS's swipe) still pops it. What changes is who decides where to go: the router.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { startApplication } from '../src/application-testing.ts';
-import { modules, type Rides } from './application-fixtures.gts';
+import { LoginTemplate, modules, NoteModal, type Rides } from './application-fixtures.gts';
 
 describe('the full Ember Application (opt-in)', () => {
   it('shows the route at the first URL, without an animation', async () => {
@@ -110,6 +110,30 @@ describe('the full Ember Application (opt-in)', () => {
     expect(app.frame.stack).toHaveLength(2);
     expect(app.find('#sort').text).toBe('Sorted by name');
     expect(app.urls.at(-1)).toBe('/rides?sort=name');
+    app.destroy();
+  });
+
+  it('still opens screens and modals that are not routes, with the navigator', async () => {
+    const app = await startApplication({ modules });
+    app.nav.navigate(LoginTemplate, { name: 'not-a-route' });
+    await app.settled();
+    expect(app.frame.stack).toHaveLength(2);
+    expect(app.find('#login').text).toBe('Sign in first');
+    // The router didn't move: the screen has no URL.
+    expect(app.router.currentURL).toBe('/');
+    expect(app.urls).toEqual(['/']);
+
+    await app.back();
+    expect(app.frame.stack).toHaveLength(1);
+    expect(app.router.currentURL).toBe('/');
+
+    const result = app.nav.showModal<string>(NoteModal);
+    await app.settled();
+    expect(app.frame.modals).toHaveLength(1);
+    expect(app.frame.modals[0]!.view.byId('note').text).toBe('A note');
+    app.nav.closeModal('done');
+    expect(await result).toBe('done');
+    expect(app.router.currentURL).toBe('/');
     app.destroy();
   });
 

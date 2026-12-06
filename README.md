@@ -33,6 +33,11 @@ export default class Home extends Component<{ Args: { nav: Navigator } }> {
 and Pace (`run/`: MapKit, the GPS, animations, navigation) on an iPhone. Android hasn't run yet, nor a release build;
 see [Proven and unverified](#proven-and-unverified).
 
+**Screens or routes, your choice:** open screens with a navigator (`createNativeApp`, as in NativeScript-Vue), or
+boot a full Ember Application with its router, routes and `model()` hooks (`createNativeApplication` from
+`ember-nativescript/application`, opt-in and experimental), and each route is a native screen. Same views, same back,
+same tests. See [Two ways](https://betocantu93.github.io/ember-nativescript/guide/two-ways).
+
 **In a browser, too (experimental):** the same screens on HTML elements, each at its own URL, with the browser's back
 button as back: `npm run web` in an app from the template. For links, demos and previews; native code needs a
 `__WEB__` branch. See [In a browser](https://betocantu93.github.io/ember-nativescript/guide/web).

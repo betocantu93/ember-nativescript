@@ -13,8 +13,8 @@ hero:
       text: Get started
       link: /guide/getting-started
     - theme: alt
-      text: What it is
-      link: /guide/
+      text: Screens or routes
+      link: /guide/two-ways
     - theme: alt
       text: GitHub
       link: https://github.com/betocantu93/ember-nativescript
@@ -22,6 +22,9 @@ hero:
 features:
   - title: Native views, Ember templates
     details: Every NativeScript view is a tag. Glimmer builds, updates and tears down the native tree through Ember 7.4's public renderComponent.
+  - title: Screens or routes, your choice
+    details: Open screens with a navigator, as in NativeScript-Vue, or boot a full Ember Application and let the router push a native screen per route. Same views, same back, same tests.
+    link: /guide/two-ways
   - title: Typed to the last attribute
     details: Glint checks every tag, attribute and event against @nativescript/core's own classes, and {{bind}} checks the field you bind.
   - title: Screens, modals and tabs
