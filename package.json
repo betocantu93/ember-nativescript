@@ -44,11 +44,13 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "vitest run",
-    "typecheck": "ember-tsc --noEmit -p tsconfig.glint.json",
+    "typecheck": "ember-tsc --noEmit -p tsconfig.glint.json && ember-tsc --noEmit -p run/tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build:android": "pnpm build && pnpm --filter ember-nativescript-demo build:android",
     "build:ios": "pnpm build && pnpm --filter ember-nativescript-demo build:ios",
+    "build:run:android": "pnpm build && pnpm --filter ember-nativescript-run build:android",
+    "build:run:ios": "pnpm build && pnpm --filter ember-nativescript-run build:ios",
     "prepack": "pnpm build"
   },
   "peerDependencies": {

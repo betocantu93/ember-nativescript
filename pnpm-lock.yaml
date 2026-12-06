@@ -85,6 +85,40 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
 
+  run:
+    dependencies:
+      '@glimmer/component':
+        specifier: ^2.2.1
+        version: 2.2.1
+      '@nativescript/core':
+        specifier: 9.1.4
+        version: 9.1.4
+      ember-nativescript:
+        specifier: workspace:*
+        version: link:..
+      ember-source:
+        specifier: ~7.4.2
+        version: 7.4.2(@glimmer/component@2.2.1)
+    devDependencies:
+      '@nativescript/android':
+        specifier: ~9.1.3
+        version: 9.1.3
+      '@nativescript/ios':
+        specifier: ~9.1.1
+        version: 9.1.1
+      '@nativescript/vite':
+        specifier: 8.0.24
+        version: 8.0.24(@types/node@22.20.7)(typescript@5.9.3)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.3.0
+        version: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2)
+      vite-plugin-ember-gts:
+        specifier: ^0.1.0
+        version: 0.1.0(ember-source@7.4.2(@glimmer/component@2.2.1))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
+
 packages:
 
   '@babel/code-frame@7.29.17':

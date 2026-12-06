@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["ember-source/types"],
+    "paths": {
+      "ember-nativescript": ["../src/index.ts"],
+      "ember-nativescript/glint": ["../types/glint.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.gts"]
+}

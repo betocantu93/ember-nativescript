@@ -27,8 +27,8 @@ export default class Home extends Component<{ Args: { nav: Navigator } }> {
 ```
 
 **Status:** everything below is tested in Node against an in-memory toolkit, typechecked against @nativescript/core,
-and bundles for both platforms with @nativescript/vite. **Nothing has run on a device or simulator yet**; see
-[Proven and unverified](#proven-and-unverified).
+and bundles for both platforms with @nativescript/vite. On the iOS simulator the demo boots and renders its first
+screen; the rest is unverified on a device; see [Proven and unverified](#proven-and-unverified).
 
 ## Start an app
 
@@ -277,6 +277,7 @@ From NativeScript-Vue 3's features as commonly documented; not re-checked agains
   template/                  a starter app
   tests/                     vitest against the fake adapter; tests/types is checked by Glint
   demo/                      the demo on @nativescript/vite, booting components/Home.gts
+  run/                       Pace, a running app: MapKit, GPS, haptics and animations from JavaScript (see run/README.md)
 ```
 
 ## Develop
@@ -304,8 +305,9 @@ listeners behind. They run in Node with no `window` or `document` global, which 
 `pnpm typecheck` runs Glint, including `tests/types/elements.gts`, which checks what the native types accept and
 refuse. `pnpm build` writes `dist/` (JavaScript, declarations, the Glint types).
 
-`pnpm build:android` and `pnpm build:ios` bundle the demo app in `demo/`. Running it needs the platform SDKs and the
-native resources, as in [Start an app](#start-an-app).
+`pnpm build:android` and `pnpm build:ios` bundle the demo app in `demo/`, `pnpm build:run:android` and
+`pnpm build:run:ios` the running app in `run/`. Running them needs the platform SDKs; `demo/` also needs the native
+resources, as in [Start an app](#start-an-app).
 
 ## What Glimmer needs from the DOM
 
@@ -352,8 +354,9 @@ template builds for both platforms and passes Glint, which catches wrong attribu
 
 Not verified (no Android SDK, emulator, KVM or Xcode in this container):
 
-- Anything on a device or simulator: that the bundle boots, that Ember's runloop and microtasks behave on V8/JSC under
-  NativeScript, that `Frame.navigate` inside `Application.run`'s `create` shows the first page.
+- Beyond the demo's first screen on the iOS simulator: Android, a device, and the rest of what's below.
+- `run/` on a device or simulator: MapKit, the GPS delegate, haptics and the Android canvas are written against the
+  platforms' APIs and bundle, but haven't run. Its screens and services are tested in Node (`tests/run-app.test.ts`).
 - The NativeScript adapter at runtime. It typechecks against @nativescript/core 9.1.4, but string conversion of every
   static property, assigning a CSS string to `style`, `insertChild` order on each layout, and the slot setters
   (`actionItems` rebuilt through `addItem`/`removeItem`, `spans` spliced) are assumed from how NativeScript's XML

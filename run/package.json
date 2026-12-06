@@ -1,0 +1,23 @@
+{
+  "name": "ember-nativescript-run",
+  "private": true,
+  "main": "src/app.ts",
+  "scripts": {
+    "build:android": "vite build -- --env.android",
+    "build:ios": "vite build -- --env.ios"
+  },
+  "dependencies": {
+    "@glimmer/component": "^2.2.1",
+    "@nativescript/core": "9.1.4",
+    "ember-nativescript": "workspace:*",
+    "ember-source": "~7.4.2"
+  },
+  "devDependencies": {
+    "@nativescript/android": "~9.1.3",
+    "@nativescript/ios": "~9.1.1",
+    "@nativescript/vite": "8.0.24",
+    "typescript": "5.9.3",
+    "vite": "^8.3.0",
+    "vite-plugin-ember-gts": "^0.1.0"
+  }
+}
