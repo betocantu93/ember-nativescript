@@ -1,6 +1,8 @@
 // What the DOM shim needs from a native UI toolkit. One implementation drives NativeScript's views
 // (nativescript-adapter.ts); the other records a tree in memory for tests in Node (fake-adapter.ts).
 
+import type { FrameHost } from './navigator.ts';
+
 export type Listener = (data: unknown) => void;
 
 /** A list view's rows, for {@link NativeAdapter.bindList}. */
@@ -49,5 +51,7 @@ export interface NativeAdapter<View = unknown> {
    * For views that make and recycle their own cells, such as NativeScript's ListView: calls `cell` with a cell's
    * container, new or recycled, and the row it is about to show. `null` when the view isn't a list.
    */
+  /** Shows screens in a frame view (a Frame inside a tab), or `null` if the view isn't one. */
+  frameHost?(view: View): FrameHost<View> | null;
   bindList?(view: View, cell: (container: View, index: number) => void, options?: ListOptions): ListBinding | null;
 }

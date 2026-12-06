@@ -18,6 +18,7 @@ import {
   DockLayout,
   FlexboxLayout,
   FormattedString,
+  Frame,
   GridLayout,
   HtmlView,
   Image,
@@ -54,6 +55,8 @@ import {
 
 import type { ListBinding, Listener, ListOptions, NativeAdapter } from './adapter.ts';
 import { defineElement, type ElementDefinition } from './elements.ts';
+import { FrameNavigationHost } from './frame-host.ts';
+import type { FrameHost } from './navigator.ts';
 
 const VIEWS = new Map<string, () => ViewBase>(
   Object.entries({
@@ -67,6 +70,7 @@ const VIEWS = new Map<string, () => ViewBase>(
     dockLayout: () => new DockLayout(),
     flexboxLayout: () => new FlexboxLayout(),
     formattedString: () => new FormattedString(),
+    frame: () => new Frame(),
     gridLayout: () => new GridLayout(),
     htmlView: () => new HtmlView(),
     image: () => new Image(),

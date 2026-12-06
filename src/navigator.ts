@@ -177,6 +177,13 @@ export class Navigator {
     this.#closers.at(-1)?.(result);
   };
 
+  /** Destroys every screen, and closes open modals with no result. For a frame that goes away (a tab's). */
+  destroy = (): void => {
+    for (const screen of [...this.#stack.splice(0), ...this.#dropped.splice(0)]) screen.release();
+    this.#changed();
+    for (const close of [...this.#closers].reverse()) close();
+  };
+
   #popped(screen: Screen): void {
     const index = this.#stack.indexOf(screen);
     if (index === -1) return;

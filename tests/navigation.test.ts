@@ -164,6 +164,46 @@ describe('Navigator', () => {
   });
 });
 
+describe('NativeFrame', () => {
+  it('keeps a stack of screens per tab, apart from the app frame', async () => {
+    const { frame, nav } = start();
+    nav.navigate(Home, { name: 'home' });
+    await renderSettled();
+    await fire(frame.top.byId('open-tabs'));
+    expect(nav.current).toBe('tabs');
+
+    const tabs = frame.top.byId('tabs');
+    const [homeTab, feedTab] = tabs.slot('items') as FakeView[];
+    const homeFrame = (homeTab!.slot('view') as FakeView).frame!;
+    const feedFrame = (feedTab!.slot('view') as FakeView).frame!;
+    expect(homeFrame.top.byId('title').text).toBe('Ember Native');
+    expect(feedFrame.top.byId('feed')).toBeDefined();
+    expect(homeFrame.shown[0]!.animated).toBe(false);
+
+    // Details opens in the first tab's frame; the app frame and the other tab stay put.
+    await fire(homeFrame.top.byId('open-details'));
+    expect(homeFrame.stack).toHaveLength(2);
+    expect(homeFrame.top.byId('depth').text).toBe('Screen 2');
+    expect(frame.stack).toHaveLength(2);
+    expect(feedFrame.stack).toHaveLength(1);
+
+    // The tab's back button goes back in the tab.
+    await fire(homeFrame.top.byId('back'));
+    expect(homeFrame.stack).toHaveLength(1);
+    expect(nav.current).toBe('tabs');
+
+    // Leaving the tabs screen destroys the screens in its frames.
+    const pages = [homeFrame.top, feedFrame.top];
+    nav.back();
+    await renderSettled();
+    expect(nav.current).toBe('home');
+    for (const page of pages) {
+      expect(page.content).toBeUndefined();
+      expect(page.listenerCount).toBe(0);
+    }
+  });
+});
+
 function isInside(view: FakeView, root: FakeView): boolean {
   for (let current: FakeView | null = view; current; current = current.parent) if (current === root) return true;
   return false;

@@ -3,6 +3,7 @@
 // NativeScript XML page would describe it.
 
 import type { ListBinding, Listener, ListOptions, NativeAdapter } from './adapter.ts';
+import type { FrameHost, ModalHostOptions, ShowOptions } from './navigator.ts';
 
 const LAYOUTS = new Set([
   'stackLayout',
@@ -19,6 +20,7 @@ const TEXT_VIEWS = new Set(['label', 'button', 'textField', 'textView', 'span'])
 // though some take children into properties (see elements.ts).
 const LEAF_VIEWS = new Set([
   ...TEXT_VIEWS,
+  'frame',
   'image',
   'switch',
   'slider',
@@ -70,6 +72,8 @@ export class FakeView {
   parent: FakeView | null = null;
   /** For a listView bound to rows: what scrolling and layout do to it. */
   list?: FakeList;
+  /** For a frame: its pages and modals. */
+  frame?: FakeFrame;
 
   constructor(readonly tag: string) {}
 
@@ -268,6 +272,58 @@ export class FakeList {
   }
 }
 
+/**
+ * NativeScript's Frame, in memory: a stack of pages that fire `navigatedFrom` and `navigatedTo` with
+ * `isBackNavigation` as the real one does, honouring clearHistory and backstackVisible, plus modals over the top page.
+ */
+export class FakeFrame implements FrameHost<FakeView> {
+  readonly stack: FakeView[] = [];
+  readonly shown: Array<{ page: FakeView } & ShowOptions> = [];
+  readonly modals: Array<{ view: FakeView } & ModalHostOptions> = [];
+  // The page on screen stays out of the back stack once another is shown when it was shown with backstackVisible: false.
+  readonly #hidden = new WeakSet<FakeView>();
+
+  get top(): FakeView {
+    return this.stack.at(-1)!;
+  }
+
+  show(page: FakeView, options: ShowOptions): void {
+    const previous = this.stack.at(-1);
+    this.shown.push({ page, ...options });
+    previous?.notify('navigatedFrom', { isBackNavigation: false });
+    if (options.clearHistory) this.stack.length = 0;
+    else if (previous && this.#hidden.has(previous)) this.stack.pop();
+    if (!options.backstackVisible) this.#hidden.add(page);
+    this.stack.push(page);
+    page.notify('navigatedTo', { isBackNavigation: false });
+  }
+
+  /** What Frame.goBack() does, and what Android's back button and iOS's swipe do. */
+  back(): void {
+    if (this.stack.length < 2) return;
+    const page = this.stack.pop()!;
+    page.notify('navigatedFrom', { isBackNavigation: true });
+    this.top.notify('navigatedTo', { isBackNavigation: true });
+  }
+
+  showModal(view: FakeView, options: ModalHostOptions): void {
+    this.modals.push({ view, ...options });
+  }
+
+  closeModal(view: FakeView, result: unknown): void {
+    const index = this.modals.findIndex((modal) => modal.view === view);
+    if (index === -1) return;
+    const [modal] = this.modals.splice(index, 1);
+    modal!.onClose(result);
+  }
+
+  /** What a swipe down on iOS or the back button on Android does to a modal: it closes with no result. */
+  dismissModal(): void {
+    const modal = this.modals.pop();
+    modal?.onClose();
+  }
+}
+
 export class FakeAdapter implements NativeAdapter<FakeView> {
   /** Every view the adapter made, to check that destroyed screens let go of theirs. */
   readonly created: FakeView[] = [];
@@ -353,6 +409,11 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
 
   off(view: FakeView, event: string, listener: Listener): void {
     view.listeners.get(event)?.delete(listener);
+  }
+
+  frameHost(view: FakeView): FrameHost<FakeView> | null {
+    if (view.tag !== 'frame') return null;
+    return (view.frame ??= new FakeFrame());
   }
 
   bindList(
