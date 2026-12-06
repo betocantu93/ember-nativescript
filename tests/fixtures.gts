@@ -117,6 +117,17 @@ export const Tapper = <template>
   <stackLayout><button id='tapper' {{on 'tap' keep}} /></stackLayout>
 </template>;
 
+/** A decoration whose native code throws, before a button that still has to answer. */
+const fails = (): void => {
+  throw new ReferenceError("Can't find variable: FLT_MAX");
+};
+export const FailingDecoration = <template>
+  <gridLayout>
+    <stackLayout id='ring' {{nativeView fails}} />
+    <button id='tapper' {{on 'tap' keep}} />
+  </gridLayout>
+</template>;
+
 /** Two-way bindings, a native view handed out, platform blocks and gestures. */
 export class Bound extends Component {
   @tracked name = 'Ada';

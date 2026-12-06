@@ -1,6 +1,6 @@
 // Small pieces the screens share, as functions for {{nativeView}}: what NativeScript's views do that a template
 // doesn't say, such as hiding the page's bar or animating a view in.
-import { Animation, type View } from '@nativescript/core';
+import type { View } from '@nativescript/core';
 
 /** A full-bleed screen: no ActionBar, light status bar text, and on iOS no swipe back if `locked`. */
 export function bare(locked = false): (view: View) => void {
@@ -38,22 +38,25 @@ export function rise(delay = 0): (view: View) => void {
   };
 }
 
-/** A ring that keeps swelling and fading behind the start button. */
+/**
+ * A ring that keeps swelling and fading behind the start button. One beat at a time rather than `iterations:
+ * Infinity`, which core turns into the C macro FLT_MAX on iOS.
+ */
 export function pulse(view: View): () => void {
-  view.opacity = 0.55;
-  const animation = new Animation([
-    {
-      target: view,
-      scale: { x: 1.55, y: 1.55 },
-      opacity: 0,
-      duration: 1600,
-      iterations: Number.POSITIVE_INFINITY,
-      curve: 'easeOut',
-    },
-  ]);
-  animation.play().catch(() => undefined);
+  let stopped = false;
+  let beating: ReturnType<View['animate']> | undefined;
+  const beat = (): void => {
+    if (stopped) return;
+    view.scaleX = 1;
+    view.scaleY = 1;
+    view.opacity = 0.55;
+    beating = view.animate({ scale: { x: 1.55, y: 1.55 }, opacity: 0, duration: 1600, curve: 'easeOut' });
+    beating.then(beat, () => undefined);
+  };
+  beat();
   return () => {
-    if (animation.isPlaying) animation.cancel();
+    stopped = true;
+    beating?.cancel();
   };
 }
 

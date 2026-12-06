@@ -1,9 +1,9 @@
 import { renderSettled } from '@ember/renderer';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createDocument, renderNative } from '../src/render.ts';
 import { FakeAdapter, type FakeView } from '../src/fake-adapter.ts';
-import { Bound, Composite, events, Form, instances, Tapper } from './fixtures.gts';
+import { Bound, Composite, events, FailingDecoration, Form, instances, Tapper } from './fixtures.gts';
 
 function render(component: object, root = 'stackLayout', platform: 'ios' | 'android' = 'ios') {
   const document = createDocument(new FakeAdapter(platform));
@@ -142,6 +142,18 @@ describe('events', () => {
 });
 
 describe('bind, nativeView, platform blocks and gestures', () => {
+  it('logs a nativeView callback that throws, and still installs the modifiers after it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    events.length = 0;
+    const { result } = render(FailingDecoration);
+    await renderSettled();
+    expect(String(logged.mock.calls[0])).toContain('FLT_MAX');
+    result.view.byId('tapper').notify('tap');
+    expect(events).toHaveLength(1);
+    logged.mockRestore();
+    result.destroy();
+  });
+
   it('keeps a field and its view in step both ways', async () => {
     const { result } = render(Bound);
     await renderSettled();

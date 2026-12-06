@@ -5,7 +5,8 @@
 //
 //   fadeIn = (view: StackLayout) => { view.opacity = 0; view.animate({ opacity: 1, duration: 300 }); };
 //
-// If the function returns another one, that runs when the element goes away.
+// If the function returns another one, that runs when the element goes away. If the function throws, the error is
+// logged and the render goes on: otherwise the modifiers after it, such as a button's {{on 'tap'}}, never install.
 import type { ModifierLike } from '@glint/template';
 import type { View as NSView } from '@nativescript/core';
 
@@ -14,7 +15,13 @@ import { modifier } from './modifier.ts';
 
 const nativeViewModifier = modifier<[(view: unknown) => void | (() => void)]>((element, [callback]) => {
   const view = (element as unknown as NativeElement).view;
-  return view === undefined ? undefined : callback(view);
+  if (view === undefined) return undefined;
+  try {
+    return callback(view);
+  } catch (error) {
+    console.error('{{nativeView}} callback failed:', error instanceof Error ? (error.stack ?? error.message) : error);
+    return undefined;
+  }
 });
 
 export const nativeView = nativeViewModifier as unknown as abstract new <

@@ -101,7 +101,7 @@ export default class Today extends Component<{ Args: { nav: Navigator } }> {
           />
         </gridLayout>
         <gridLayout class='start-wrap'>
-          <stackLayout class='start-ring' {{nativeView pulse}} />
+          <stackLayout class='start-ring' isUserInteractionEnabled='false' {{nativeView pulse}} />
           <label class='start' {{on 'tap' this.start}}>EMPEZAR</label>
         </gridLayout>
       </stackLayout>
