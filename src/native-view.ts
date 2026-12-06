@@ -7,6 +7,7 @@
 //
 // If the function returns another one, that runs when the element goes away.
 import type { ModifierLike } from '@glint/template';
+import type { View as NSView } from '@nativescript/core';
 
 import type { NativeElement } from './dom.ts';
 import { modifier } from './modifier.ts';
@@ -21,6 +22,7 @@ export const nativeView = nativeViewModifier as unknown as abstract new <
 >() => InstanceType<
   ModifierLike<{
     Element: El;
-    Args: { Positional: [callback: (view: El extends { view: infer View } ? View : unknown) => void | (() => void)] };
+    // Tags HTML also has (label, button…) keep HTML's element type: their view is typed as NativeScript's View.
+    Args: { Positional: [callback: (view: El extends { view: infer View } ? View : NSView) => void | (() => void)] };
   }>
 >;
