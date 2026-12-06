@@ -4,6 +4,13 @@
 export type Listener = (data: unknown) => void;
 
 /** A list view's rows, for {@link NativeAdapter.bindList}. */
+export interface ListOptions {
+  /** The kinds of row, when there is more than one. The list only reuses a cell for a row of the same kind. */
+  kinds?: readonly string[];
+  /** The kind of the row at an index. */
+  kindOf?: (index: number) => string;
+}
+
 export interface ListBinding {
   /** How many rows the list has. The list asks for the cells it shows on its next layout, not right away. */
   setCount(count: number): void;
@@ -42,5 +49,5 @@ export interface NativeAdapter<View = unknown> {
    * For views that make and recycle their own cells, such as NativeScript's ListView: calls `cell` with a cell's
    * container, new or recycled, and the row it is about to show. `null` when the view isn't a list.
    */
-  bindList?(view: View, cell: (container: View, index: number) => void): ListBinding | null;
+  bindList?(view: View, cell: (container: View, index: number) => void, options?: ListOptions): ListBinding | null;
 }

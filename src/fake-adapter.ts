@@ -2,7 +2,7 @@
 // tree, `content` for single-child views, properties and listeners. `toXML()` prints the tree the way a
 // NativeScript XML page would describe it.
 
-import type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
+import type { ListBinding, Listener, ListOptions, NativeAdapter } from './adapter.ts';
 
 const LAYOUTS = new Set([
   'stackLayout',
@@ -159,15 +159,19 @@ export class FakeList {
   first = 0;
   /** How many times the list asked for a cell. */
   loads = 0;
+  /** How many times the list fired loadMoreItems. */
+  loadMores = 0;
   released = false;
   readonly #shown = new Map<number, FakeView>();
-  readonly #pool: FakeView[] = [];
+  readonly #pools = new Map<string, FakeView[]>();
+  readonly #kinds = new WeakMap<FakeView, string>();
   #stale = false;
 
   constructor(
     readonly view: FakeView,
     readonly adapter: FakeAdapter,
     readonly cell: (container: FakeView, index: number) => void,
+    readonly options: ListOptions = {},
     public visible = 10,
   ) {}
 
@@ -182,10 +186,30 @@ export class FakeList {
     this.layout();
   }
 
+  /** The kind of a container: the template it was made from. */
+  kindOf(container: FakeView): string | undefined {
+    return this.#kinds.get(container);
+  }
+
+  #kindAt(index: number): string {
+    return this.options.kindOf?.(index) ?? 'default';
+  }
+
+  #pool(kind: string): FakeView[] {
+    let pool = this.#pools.get(kind);
+    if (!pool) this.#pools.set(kind, (pool = []));
+    return pool;
+  }
+
+  #release(index: number, container: FakeView): void {
+    this.#shown.delete(index);
+    this.#pool(this.#kinds.get(container)!).push(container);
+  }
+
   /**
-   * The platform's layout pass: rows that left the screen give their containers to the pool, rows that came on get
-   * one (from the pool first), and after a change of rows every row on screen is asked for again, as
-   * ListView.refresh() does.
+   * The platform's layout pass: rows that left the screen give their containers back to the pool of their kind, rows
+   * that came on get one of their kind (from the pool first), and after a change of rows every row on screen is asked
+   * for again, as ListView.refresh() does. Loading the last row fires loadMoreItems, as ListView does on both platforms.
    */
   layout(): void {
     if (this.released) return;
@@ -193,17 +217,23 @@ export class FakeList {
     const end = Math.min(this.first + this.visible, this.count);
 
     for (const [index, container] of this.#shown) {
-      if (index < this.first || index >= end) {
-        this.#shown.delete(index);
-        this.#pool.push(container);
-      }
+      const gone = index < this.first || index >= end;
+      // After a refresh, a row whose kind changed needs a cell of its new kind.
+      if (gone || (this.#stale && this.#kinds.get(container) !== this.#kindAt(index))) this.#release(index, container);
     }
+
+    let loadedLast = false;
 
     for (let index = this.first; index < end; index++) {
       let container = this.#shown.get(index);
 
       if (!container) {
-        container = this.#pool.pop() ?? this.adapter.createView('stackLayout')!;
+        const kind = this.#kindAt(index);
+        container = this.#pool(kind).pop();
+        if (!container) {
+          container = this.adapter.createView('stackLayout')!;
+          this.#kinds.set(container, kind);
+        }
         this.#shown.set(index, container);
       } else if (!this.#stale) {
         continue;
@@ -211,6 +241,7 @@ export class FakeList {
 
       this.loads++;
       this.cell(container, index);
+      if (index === this.count - 1) loadedLast = true;
     }
 
     this.#stale = false;
@@ -219,11 +250,21 @@ export class FakeList {
     const shown = [...this.#shown].sort(([a], [b]) => a - b).map(([, container]) => container);
     this.view.children.splice(0, this.view.children.length, ...shown);
     for (const child of shown) child.parent = this.view;
+
+    if (loadedLast) {
+      this.loadMores++;
+      this.view.notify('loadMoreItems');
+    }
   }
 
-  /** Every container the list has made, on screen or in the pool. */
+  /** What a tap on the row at an index does: the list fires itemTap with that index and the cell. */
+  tap(index: number): void {
+    this.view.notify('itemTap', { index, view: this.#shown.get(index) });
+  }
+
+  /** Every container the list has made, on screen or in the pools. */
   get containers(): FakeView[] {
-    return [...this.#shown.values(), ...this.#pool];
+    return [...this.#shown.values(), ...[...this.#pools.values()].flat()];
   }
 }
 
@@ -314,9 +355,13 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
     view.listeners.get(event)?.delete(listener);
   }
 
-  bindList(view: FakeView, cell: (container: FakeView, index: number) => void): ListBinding | null {
+  bindList(
+    view: FakeView,
+    cell: (container: FakeView, index: number) => void,
+    options?: ListOptions,
+  ): ListBinding | null {
     if (view.tag !== 'listView') return null;
-    const list = (view.list = new FakeList(view, this, cell));
+    const list = (view.list = new FakeList(view, this, cell, options));
     return {
       setCount: (count) => list.setCount(count),
       release: () => {

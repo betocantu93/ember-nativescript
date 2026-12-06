@@ -6,6 +6,7 @@ import type { Navigator } from '../src/navigator.ts';
 import Contacts from './Contacts.gts';
 import Counter from './Counter.gts';
 import Details from './Details.gts';
+import Feed from './Feed.gts';
 import Rename from './Rename.gts';
 import TodoList from './TodoList.gts';
 
@@ -24,6 +25,10 @@ export default class Home extends Component<Signature> {
     this.args.nav.navigate(Contacts, { name: 'contacts' });
   };
 
+  openFeed = (): void => {
+    this.args.nav.navigate(Feed, { name: 'feed' });
+  };
+
   rename = async (): Promise<void> => {
     const name = await this.args.nav.showModal<string>(Rename, { args: { name: this.name } });
     if (name) this.name = name;
@@ -37,6 +42,7 @@ export default class Home extends Component<Signature> {
         <TodoList />
         <button id='open-details' {{on 'tap' this.openDetails}}>Open details</button>
         <button id='open-contacts' {{on 'tap' this.openContacts}}>A thousand contacts</button>
+        <button id='open-feed' {{on 'tap' this.openFeed}}>Endless feed</button>
         <button id='rename-button' {{on 'tap' this.rename}}>Rename</button>
       </stackLayout>
     </scrollView>

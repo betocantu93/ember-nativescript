@@ -52,7 +52,7 @@ import {
   WrapLayout,
 } from '@nativescript/core';
 
-import type { ListBinding, Listener, NativeAdapter } from './adapter.ts';
+import type { ListBinding, Listener, ListOptions, NativeAdapter } from './adapter.ts';
 import { defineElement, type ElementDefinition } from './elements.ts';
 
 const VIEWS = new Map<string, () => ViewBase>(
@@ -239,14 +239,25 @@ export class NativeScriptAdapter implements NativeAdapter<ViewBase> {
   // Each cell is an empty StackLayout from the item template; ember-native renders the row into it. `items` is only a
   // count (an ItemsSource whose items are their indexes): the rows read their item from Ember's state, not from
   // NativeScript's binding context.
-  bindList(view: ViewBase, cell: (container: ViewBase, index: number) => void): ListBinding | null {
+  bindList(
+    view: ViewBase,
+    cell: (container: ViewBase, index: number) => void,
+    options: ListOptions = {},
+  ): ListBinding | null {
     if (!(view instanceof ListView)) return null;
 
     const onItemLoading = (data: unknown) => {
       const args = data as ItemEventData;
       cell(args.view, args.index);
     };
-    view.itemTemplate = () => new StackLayout();
+    const { kinds, kindOf } = options;
+    if (kinds && kindOf) {
+      // One template per kind: the list keeps a pool of cells per kind, and reuses a cell only for its kind.
+      view.itemTemplates = kinds.map((key) => ({ key, createView: () => new StackLayout() }));
+      view.itemTemplateSelector = (_item: unknown, index: number) => kindOf(index);
+    } else {
+      view.itemTemplate = () => new StackLayout();
+    }
     view.on(ListView.itemLoadingEvent, onItemLoading);
 
     return {

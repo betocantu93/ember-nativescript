@@ -2,6 +2,7 @@ import { renderSettled } from '@ember/renderer';
 import { describe, expect, it } from 'vitest';
 
 import Contacts from '../components/Contacts.gts';
+import Feed from '../components/Feed.gts';
 import type { FakeView } from '../src/fake-adapter.ts';
 import { bindListRows } from '../src/list.ts';
 import { renderNative } from '../src/render.ts';
@@ -123,8 +124,72 @@ describe('NativeList', () => {
 
   it("throws for an element that isn't a list view", () => {
     const { document } = setup();
-    expect(() => bindListRows(document.createElement('stackLayout'), {}, {})).toThrow(
+    expect(() => bindListRows(document.createElement('stackLayout'), { owner: {}, row: {} })).toThrow(
       "<stackLayout> isn't a list view",
     );
+  });
+});
+
+describe('NativeList with several kinds of row', () => {
+  function renderFeed() {
+    const { adapter, document } = setup();
+    const root = renderNative<FakeView>(Feed, { document, root: 'page' });
+    return { adapter, root };
+  }
+
+  const shown = (listView: FakeView) =>
+    listView.children.map((cell) => {
+      const header = cell.find((view) => view.props.get('class') === 'feed-header');
+      return header ? `# ${header.text}` : cell.find((view) => view.props.get('class') === 'feed-text')!.text;
+    });
+
+  it('reuses a cell only for a row of the same kind', async () => {
+    const { root } = renderFeed();
+    await renderSettled();
+    const listView = root.view.byId('feed');
+    const list = listView.list!;
+
+    list.layout();
+    expect(shown(listView).slice(0, 3)).toEqual(['# Day 1', 'Ride 1 on day 1', 'Ride 2 on day 1']);
+
+    for (let first = 0; first < 14; first++) list.scrollTo(first);
+    expect(shown(listView)[0]).toBe('Ride 4 on day 2');
+    // Every cell still holds the kind of row it was made for.
+    for (const container of list.containers) {
+      const isHeader = Boolean(container.find((view) => view.props.get('class') === 'feed-header'));
+      expect(isHeader).toBe(list.kindOf(container) === 'header');
+    }
+    // Two headers were on screen at most at once, so there are no more than two header cells.
+    expect(list.containers.filter((container) => list.kindOf(container) === 'header').length).toBeLessThanOrEqual(2);
+
+    root.destroy();
+  });
+
+  it('reports the tapped item and loads more at the end', async () => {
+    const { root } = renderFeed();
+    await renderSettled();
+    const listView = root.view.byId('feed');
+    const list = listView.list!;
+    list.layout();
+
+    list.tap(2);
+    await renderSettled();
+    expect((root.view.slot('actionBar') as FakeView).props.get('title')).toBe('Ride 2 on day 1');
+    // A header isn't a post: nothing changes.
+    list.tap(0);
+    await renderSettled();
+    expect((root.view.slot('actionBar') as FakeView).props.get('title')).toBe('Ride 2 on day 1');
+
+    expect(list.count).toBe(18);
+    list.scrollTo(8);
+    expect(list.loadMores).toBe(1);
+    await renderSettled();
+    expect(list.count).toBe(27);
+    list.layout();
+    expect(shown(listView).at(-1)).toBe('Ride 8 on day 2');
+    list.scrollTo(17);
+    expect(list.loadMores).toBe(2);
+
+    root.destroy();
   });
 });

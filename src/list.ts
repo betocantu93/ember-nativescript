@@ -20,6 +20,7 @@ class Row {
 type RenderResult = ReturnType<typeof renderComponent>;
 
 interface Cell {
+  kind: string;
   row: Row;
   result: RenderResult;
 }
@@ -27,49 +28,81 @@ interface Cell {
 export interface ListRows {
   /** The items to show. The list re-asks for the cells it shows. */
   update(items: readonly unknown[]): void;
+  /** The item at an index, for events that report one (itemTap). */
+  itemAt(index: number): unknown;
   /** Destroys every cell's render and stops listening to the list. */
   destroy(): void;
   /** How many cells were rendered, which stays at about a screenful however long the list is. */
   readonly cellCount: number;
 }
 
-export function bindListRows(element: NativeElement, row: object, owner: object): ListRows {
+export interface ListRowOptions {
+  owner: object;
+  /** The component for every row. */
+  row?: object;
+  /** Components by kind of row, with `kindOf` to pick one per item: a header and its contacts. */
+  rows?: Record<string, object>;
+  kindOf?: (item: unknown, index: number) => string;
+}
+
+const ONE_KIND = 'row';
+
+export function bindListRows(element: NativeElement, options: ListRowOptions): ListRows {
   const document = element.ownerDocument;
   const cells = new Map<unknown, Cell>();
+  const { owner, kindOf } = options;
+  const components: Record<string, object> = options.rows ?? (options.row ? { [ONE_KIND]: options.row } : {});
+  const kinds = Object.keys(components);
   let items: readonly unknown[] = [];
+
+  if (kinds.length === 0) throw new Error('[ember-native] A list needs @row, or @rows and @rowKind.');
+  if (options.rows && !kindOf) throw new Error('[ember-native] A list with @rows needs @rowKind to pick one per item.');
+
+  const kindAt = (index: number): string => (kindOf ? kindOf(items[index], index) : ONE_KIND);
+
+  const render = (container: unknown, index: number, kind: string): void => {
+    const component = components[kind];
+    if (!component) throw new Error(`[ember-native] @rowKind returned '${kind}', which isn't one of @rows.`);
+    const state = new Row();
+    state.item = items[index];
+    state.index = index;
+    const result = renderComponent(component, {
+      into: document.adopt(container) as unknown as Element,
+      owner,
+      // Getters, so the row reads the state each time and updates when it changes.
+      args: {
+        get item() {
+          return state.item;
+        },
+        get index() {
+          return state.index;
+        },
+      },
+      env: { document: document as unknown as Document, isInteractive: true, hasDOM: true } as never,
+    });
+    cells.set(container, { kind, row: state, result });
+  };
 
   const showRow = (container: unknown, index: number): void => {
     run(() => {
+      const kind = kindAt(index);
       const cell = cells.get(container);
 
-      if (cell) {
+      if (cell?.kind === kind) {
         cell.row.item = items[index];
         cell.row.index = index;
         return;
       }
 
-      const state = new Row();
-      state.item = items[index];
-      state.index = index;
-      const result = renderComponent(row, {
-        into: document.adopt(container) as unknown as Element,
-        owner,
-        // Getters, so the row reads the state each time and updates when it changes.
-        args: {
-          get item() {
-            return state.item;
-          },
-          get index() {
-            return state.index;
-          },
-        },
-        env: { document: document as unknown as Document, isInteractive: true, hasDOM: true } as never,
-      });
-      cells.set(container, { row: state, result });
+      // The list keeps cells by kind, so this only happens if a platform hands over a cell of another kind.
+      if (cell) cell.result.destroy();
+      render(container, index, kind);
     });
   };
 
-  const binding = element.view ? document.adapter.bindList?.(element.view, showRow) : null;
+  const binding = element.view
+    ? document.adapter.bindList?.(element.view, showRow, kindOf ? { kinds, kindOf: kindAt } : {})
+    : null;
 
   if (!binding) {
     throw new Error(`[ember-native] <${element.localName}> isn't a list view, so it can't show rows.`);
@@ -79,6 +112,9 @@ export function bindListRows(element: NativeElement, row: object, owner: object)
     update(next) {
       items = next;
       binding.setCount(next.length);
+    },
+    itemAt(index) {
+      return items[index];
     },
     destroy() {
       binding.release();
