@@ -1,7 +1,7 @@
 import type { NativeScriptConfig } from '@nativescript/core';
 
 export default {
-  id: 'org.inertiaember.native',
+  id: 'org.nativescript.emberdemo',
   appPath: 'src',
   appResourcesPath: 'App_Resources',
   bundler: 'vite',

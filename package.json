@@ -47,8 +47,8 @@
     "typecheck": "ember-tsc --noEmit -p tsconfig.glint.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "build:android": "pnpm build && pnpm --filter ember-native-app build:android",
-    "build:ios": "pnpm build && pnpm --filter ember-native-app build:ios",
+    "build:android": "pnpm build && pnpm --filter ember-nativescript-demo build:android",
+    "build:ios": "pnpm build && pnpm --filter ember-nativescript-demo build:ios",
     "prepack": "pnpm build"
   },
   "peerDependencies": {

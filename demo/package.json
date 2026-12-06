@@ -1,5 +1,5 @@
 {
-  "name": "ember-native-app",
+  "name": "ember-nativescript-demo",
   "private": true,
   "main": "src/app.ts",
   "scripts": {

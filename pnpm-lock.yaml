@@ -48,7 +48,7 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)(sass@1.108.2))
 
-  app:
+  demo:
     dependencies:
       '@glimmer/component':
         specifier: ^2.2.1

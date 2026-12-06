@@ -47,6 +47,8 @@ ns create resources --template @nativescript/template-blank-ts && cp -r resource
 pnpm ios
 ```
 
+Don't name the app's folder `app`: NativeScript names the iOS binary after it, and the app's JavaScript goes in an `app` folder inside the bundle, so Xcode fails with "Multiple commands produce …/app.app/app".
+
 ```ts
 // src/app.ts
 import { createNativeApp } from 'ember-nativescript';
@@ -274,7 +276,7 @@ From NativeScript-Vue 3's features as commonly documented; not re-checked agains
   components/                NativeList, NativeFrame, Platform (the package); the rest are the demo's screens
   template/                  a starter app
   tests/                     vitest against the fake adapter; tests/types is checked by Glint
-  app/                       the demo on @nativescript/vite, booting components/Home.gts
+  demo/                      the demo on @nativescript/vite, booting components/Home.gts
 ```
 
 ## Develop
@@ -302,7 +304,7 @@ listeners behind. They run in Node with no `window` or `document` global, which 
 `pnpm typecheck` runs Glint, including `tests/types/elements.gts`, which checks what the native types accept and
 refuse. `pnpm build` writes `dist/` (JavaScript, declarations, the Glint types).
 
-`pnpm build:android` and `pnpm build:ios` bundle the demo app in `app/`. Running it needs the platform SDKs and the
+`pnpm build:android` and `pnpm build:ios` bundle the demo app in `demo/`. Running it needs the platform SDKs and the
 native resources, as in [Start an app](#start-an-app).
 
 ## What Glimmer needs from the DOM
