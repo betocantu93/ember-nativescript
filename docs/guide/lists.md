@@ -54,8 +54,6 @@ One component per kind, and a function that picks it. They map to ListView's `it
 `itemTemplateSelector`, so a cell is only reused for a row of its kind:
 
 ```gts
-import { hash } from '@ember/helper';
-
 <template>
   <NativeList @items={{this.entries}} @rows={{hash header=DayHeader post=PostRow}} @rowKind={{this.kindOf}} />
 </template>

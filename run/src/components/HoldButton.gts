@@ -1,7 +1,6 @@
 // Hold to finish, as running apps do so a run isn't ended by a stray tap: holding fills the button, letting go early
 // drains it.
 import Component from '@glimmer/component';
-import { on } from '@ember/modifier';
 import type { AnimationPromise, TouchGestureEventData, View } from '@nativescript/core';
 import { nativeView } from 'ember-nativescript';
 

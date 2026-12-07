@@ -1,7 +1,6 @@
 // The first screen: a field to add a to-do, and the list. Tapping a row opens it.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import { bind, NativeList, type Navigator } from 'ember-nativescript';
 

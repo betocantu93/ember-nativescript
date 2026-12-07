@@ -40,7 +40,8 @@ Text anywhere else (between two buttons in a layout) has no view to go in, and i
 
 ## Events
 
-`{{on}}` listens to NativeScript's events, with their own data:
+`{{on}}` listens to NativeScript's events, with their own data. Like `fn`, `hash`, `array`, `eq`, `neq`, `and`, `or`,
+`not`, `lt`, `lte`, `gt` and `gte`, it's one of Ember's built-in keywords, so a template uses it without importing it:
 
 ```gts
 <button {{on 'tap' this.save}} />

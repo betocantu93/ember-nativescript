@@ -1,8 +1,6 @@
 // A modal: edits a name and closes with it, or with nothing on Cancel.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { fn } from '@ember/helper';
-import { on } from '@ember/modifier';
 
 interface Signature {
   Args: { name: string; closeModal: (result?: string) => void };

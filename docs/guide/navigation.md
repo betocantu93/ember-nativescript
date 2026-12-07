@@ -75,8 +75,6 @@ the modal (a swipe down on iOS).
 ```gts
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { fn } from '@ember/helper';
-import { on } from '@ember/modifier';
 import { bind } from 'ember-nativescript';
 
 export default class Rename extends Component<{ Args: { name: string; closeModal: (result?: string) => void } }> {

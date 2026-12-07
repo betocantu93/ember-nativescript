@@ -3,7 +3,6 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import Controller from '@ember/controller';
-import { on } from '@ember/modifier';
 import Route from '@ember/routing/route';
 import EmberRouter from '@ember/routing/router';
 import type RouterService from '@ember/routing/router-service';
@@ -138,8 +137,6 @@ export const LoginTemplate = <template>
 
 // Not a route: a modal the navigator shows over any screen.
 export const NoteModal = <template><label id='note' text='A note' /></template>;
-
-import { fn } from '@ember/helper';
 
 export const modules = {
   './router.ts': { default: Router },

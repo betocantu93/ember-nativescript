@@ -9,7 +9,8 @@ native tree. A `<button>` in your template is a `UIButton` on iOS and an `androi
 
 What you write is a normal Ember app, minus the browser:
 
-- **.gts components** with `@tracked` state, `{{on}}`, `{{#each}}`, `{{#if}}`, helpers and modifiers.
+- **.gts components** with `@tracked` state, `{{on}}`, `{{#each}}`, `{{#if}}`, helpers and modifiers. `on`, `fn`,
+  `hash`, `array`, `eq`, `not` and the other comparisons are Ember's built-in keywords: no import needed.
 - **Services** with `@service`, and `getOwner(this)`.
 - **NativeScript's views** as lowercase tags (`<stackLayout>`, `<gridLayout>`, `<label>`, `<textField>`…), with
   NativeScript's properties and events.

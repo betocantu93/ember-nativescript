@@ -1,7 +1,5 @@
 // Every run, by month, on NativeScript's ListView: rows recycled as they scroll, two kinds of row.
 import Component from '@glimmer/component';
-import { hash } from '@ember/helper';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import type { TOC } from '@ember/component/template-only';
 import { type Navigator, NativeList, nativeView } from 'ember-nativescript';

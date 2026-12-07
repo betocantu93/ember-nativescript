@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The template, the examples and the docs use Ember's built-in template keywords (`on`, `fn`, `hash`, `array`, `eq`,
+  `not` and the other comparisons) without importing them from `@ember/modifier` or `@ember/helper`. Apps don't need to
+  change: an explicit import still works.
+
 ## 0.3.0 and template 9.2.0
 
 Upgrading from 0.2: nothing to change. The template only moves to `^0.3.0`; in an app made from it, bump

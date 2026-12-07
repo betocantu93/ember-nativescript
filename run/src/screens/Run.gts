@@ -2,7 +2,6 @@
 // banner at each kilometer, pause, and hold to finish.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import type Owner from '@ember/owner';
 import { service } from '@ember/service';
 import type { View } from '@nativescript/core';

@@ -116,7 +116,6 @@ A screen is a component. It gets the navigator as `@nav`:
 // src/components/Home.gts
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import type { Navigator } from 'ember-nativescript';
 
 export default class Home extends Component<{ Args: { nav: Navigator } }> {

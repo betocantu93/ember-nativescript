@@ -12,7 +12,6 @@
 // own about its item: anything per item belongs on the item. For a short list, {{#each}} inside a scrollView is simpler.
 import Component from '@glimmer/component';
 import { registerDestructor } from '@ember/destroyable';
-import { on } from '@ember/modifier';
 import { getOwner } from '@ember/owner';
 import type { ItemEventData, ListView } from '@nativescript/core';
 

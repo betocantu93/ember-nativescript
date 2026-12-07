@@ -1,7 +1,6 @@
 // A long list: a thousand contacts on a ListView, which keeps a screenful of rows and recycles them.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 
 import type { Navigator } from '../src/navigator.ts';
 import NativeList from './NativeList.gts';

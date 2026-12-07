@@ -45,7 +45,6 @@ features:
 ```gts
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import { bind, type Navigator } from 'ember-nativescript';
 
 import About from './About.gts';

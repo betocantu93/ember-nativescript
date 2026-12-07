@@ -1,7 +1,6 @@
 // A finished run: the route framed on the map, the numbers, records it broke, and each kilometer's split as a bar
 // (longer is faster, the fastest in volt).
 import Component from '@glimmer/component';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import { type Navigator, nativeView } from 'ember-nativescript';
 

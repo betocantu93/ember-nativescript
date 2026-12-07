@@ -1,6 +1,5 @@
 // One to-do, at `/todos/:id`. Back is the navigator's (the system's back does the same); the router follows it.
 import Component from '@glimmer/component';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import type { Navigator } from 'ember-nativescript';
 

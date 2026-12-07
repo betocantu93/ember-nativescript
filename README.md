@@ -7,7 +7,6 @@ small DOM whose elements are NativeScript views is enough for Glimmer to build, 
 ```gts
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import { bind, type Navigator } from 'ember-nativescript';
 
 export default class Home extends Component<{ Args: { nav: Navigator } }> {

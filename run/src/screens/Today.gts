@@ -2,8 +2,6 @@
 // GPS or the simulated runner.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { fn } from '@ember/helper';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import { type Navigator, nativeView } from 'ember-nativescript';
 

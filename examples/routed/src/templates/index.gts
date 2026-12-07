@@ -1,7 +1,6 @@
 // The list, at `/`. A tap on a row goes to the to-do's route; the router pushes its screen.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import type RouterService from '@ember/routing/router-service';
 import { service } from '@ember/service';
 import { bind, NativeList } from 'ember-nativescript';

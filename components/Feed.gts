@@ -2,7 +2,6 @@
 // the end loads the next day.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { hash } from '@ember/helper';
 import type { TOC } from '@ember/component/template-only';
 
 import NativeList from './NativeList.gts';

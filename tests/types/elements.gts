@@ -1,7 +1,6 @@
 // Checked by `pnpm glint`, not run: what the native element types accept and refuse.
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
-import { on } from '@ember/modifier';
 import type { NativeEvent } from '../../types/glint.d.ts';
 import type { Button, PropertyChangeData, StackLayout, TapGestureEventData } from '@nativescript/core';
 

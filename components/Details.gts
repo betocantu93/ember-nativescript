@@ -1,5 +1,4 @@
 import type { TOC } from '@ember/component/template-only';
-import { on } from '@ember/modifier';
 
 import type { Navigator } from '../src/navigator.ts';
 

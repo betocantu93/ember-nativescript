@@ -3,7 +3,6 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { htmlSafe } from '@ember/template';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 
 import { Android, IOS } from '../components/Platform.gts';

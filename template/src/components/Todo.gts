@@ -1,7 +1,6 @@
 // One to-do, opened from the list with its id. It reads the to-do from the service, so marking it done shows here and
 // on the list behind it.
 import Component from '@glimmer/component';
-import { on } from '@ember/modifier';
 import { service } from '@ember/service';
 import type { Navigator } from 'ember-nativescript';
 

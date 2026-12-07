@@ -56,7 +56,6 @@ A route's template is a component. It gets `@model`, `@controller` and `@nav`:
 ```gts
 // src/templates/todos/todo.gts
 import Component from '@glimmer/component';
-import { on } from '@ember/modifier';
 import type { Navigator } from 'ember-nativescript';
 
 export default class TodoScreen extends Component<{ Args: { model: { id: number }; nav: Navigator } }> {
