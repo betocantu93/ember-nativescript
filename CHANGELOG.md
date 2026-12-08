@@ -7,6 +7,8 @@
   before its content was in it. An item now goes into the TabView when its view does. The tests' views refuse a
   view-less item as NativeScript does. Plugins can ask the same for their own items with `required: true` on a
   `childSlot`.
+- On a phone, `<NativeFrame>` threw "<frame> isn't a frame, so it can't show screens": the NativeScript adapter never
+  said what a frame's screens go into (`frameHost`); only the tests' adapter and the browser's did.
 
 ## 0.3.1 and template 9.2.1
 

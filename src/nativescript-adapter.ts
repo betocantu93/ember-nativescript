@@ -172,6 +172,11 @@ export class NativeScriptAdapter implements NativeAdapter<ViewBase> {
     return takesText(view);
   }
 
+  /** What `<NativeFrame>` navigates in: a Frame shows screens, nothing else does. */
+  frameHost(view: ViewBase): FrameHost<View> | null {
+    return view instanceof Frame ? new FrameNavigationHost(view) : null;
+  }
+
   insertChild(parent: ViewBase, child: ViewBase, index: number): void {
     if (parent instanceof LayoutBase) {
       parent.insertChild(child as View, index);
