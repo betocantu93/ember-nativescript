@@ -47,7 +47,7 @@ their own:
   reaches the phone as Vite serves a browser, with a second copy of Ember. Give the repository's root one of the marks
   @nativescript/vite looks for: a `package.json` with a `workspaces` field is enough, and it needs to install nothing.
 - **A screen with a `<tabView>` or a `<NativeFrame>`, on 0.3.1 or earlier.** Both failed on a phone ("TabViewItem must
-  have a view", "<frame> isn't a frame"): update `ember-nativescript`.
+  have a view", "`<frame>` isn't a frame"): update `ember-nativescript`.
 
 ## `Intl is not defined`
 

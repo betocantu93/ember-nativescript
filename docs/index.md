@@ -6,8 +6,8 @@ hero:
   text: Ember, on real native views
   tagline: Write iOS and Android apps as Ember components. NativeScript draws them with the platform's own views, not a WebView.
   image:
-    src: /logo.svg
-    alt: ember-nativescript
+    src: /hero.webp
+    alt: The template app on three phones, drawn by ember-nativescript's web adapter
   actions:
     - theme: brand
       text: Get started
