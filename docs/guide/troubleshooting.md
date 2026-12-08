@@ -32,6 +32,40 @@ The app reads `__WEB__`, and it was built with ember-nativescript 0.3.0 or earli
 phone doesn't load. From 0.3.1, `emberConfig` writes the value into what the dev server serves: update
 `ember-nativescript`. Until then, `typeof __WEB__ !== 'undefined' && __WEB__` works in both.
 
+## Under `ns run` the app stays on "NativeScript Vite preparing dev session…"
+
+```
+Dev session is active but the app root never replaced the boot placeholder (waited 20s).
+```
+
+The first screen failed to draw, or a module failed as it loaded. From the release after 0.3.1 the terminal says which error it was, on
+a line that starts with `[ember-nativescript] The first screen failed to draw:`. Two causes that leave no error of
+their own:
+
+- **The app imports files from outside its folder** (code shared with a web app next to it, say). The dev server only
+  prepares for the phone what is inside the app's folder or inside a monorepo's root that it recognises; anything else
+  reaches the phone as Vite serves a browser, with a second copy of Ember. Give the repository's root one of the marks
+  @nativescript/vite looks for: a `package.json` with a `workspaces` field is enough, and it needs to install nothing.
+- **A screen with a `<tabView>` or a `<NativeFrame>`, on 0.3.1 or earlier.** Both failed on a phone ("TabViewItem must
+  have a view", "<frame> isn't a frame"): update `ember-nativescript`.
+
+## `Intl is not defined`
+
+```
+ReferenceError: Intl is not defined
+```
+
+NativeScript's JavaScript engine is built without `Intl`; a browser and the tests' Node have it, so the same code
+passes there. Load polyfills in the phone's entry, before anything that formats: [FormatJS](https://formatjs.github.io/docs/polyfills)
+has one per API (`@formatjs/intl-datetimeformat`, `-pluralrules`, `-numberformat`, `-relativetimeformat`,
+`-listformat`, and `-getcanonicallocales` and `-locale`, which the others need), each with its `polyfill.js` and a
+`locale-data/<language>.js` per language. Two things to know:
+
+- The polyfills hang from the global, so `globalThis.Intl ??= {}` has to run first, in a module imported before them.
+- Keep Vite from prebundling them (`optimizeDeps: { exclude: ['@formatjs/intl-datetimeformat', …] }` in
+  `vite.config.mts`). Prebundled, the dev server of `ns run` hands the phone each package's main file in place of its
+  `polyfill.js`, and nothing is installed.
+
 ## pnpm stops with ERR_PNPM_IGNORED_BUILDS
 
 pnpm 11 and later run no install scripts unless told to, and NativeScript needs three. In `pnpm-workspace.yaml`:

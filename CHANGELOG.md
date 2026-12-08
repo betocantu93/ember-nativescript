@@ -9,6 +9,9 @@
   `childSlot`.
 - On a phone, `<NativeFrame>` threw "<frame> isn't a frame, so it can't show screens": the NativeScript adapter never
   said what a frame's screens go into (`frameHost`); only the tests' adapter and the browser's did.
+- When the first screen fails to draw, `createNativeApp` logs the error itself. Under `ns run` only Ember's "While
+  rendering" reached the terminal, and the app stayed on the dev session's card with no cause.
+- Troubleshooting: the dev session's card that never goes away, and `Intl is not defined`.
 
 ## 0.3.1 and template 9.2.1
 

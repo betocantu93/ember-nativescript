@@ -38,7 +38,17 @@ export function createNativeApp(options: NativeAppOptions): NativeApp {
   Application.run({
     create() {
       // A Frame queues navigations made before it is loaded and runs them once it is.
-      navigator.navigate(options.main, { args: options.args, name: 'main', animated: false });
+      try {
+        navigator.navigate(options.main, { args: options.args, name: 'main', animated: false });
+      } catch (error) {
+        // Ember's development build only logs where a render failed ("While rendering"), and under `ns run` what
+        // catches the error shows nothing: the app stays on the dev session's card. So the error is said here.
+        console.error(
+          '[ember-nativescript] The first screen failed to draw:',
+          error instanceof Error ? (error.stack ?? error.message) : error,
+        );
+        throw error;
+      }
       return frame;
     },
   });
