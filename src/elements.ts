@@ -9,6 +9,12 @@ export interface Slot {
   property: string;
   /** Whether the property holds a list of children rather than one. */
   list?: boolean;
+  /**
+   * For an element's childSlot: the element doesn't go into a list of its own parent until this property is filled.
+   * Glimmer puts an element in its parent before the element's children exist, and a TabView refuses an item that has
+   * no view yet.
+   */
+  required?: boolean;
 }
 
 export interface ElementDefinition {
@@ -34,6 +40,11 @@ export function slotFor(parentTag: string, childTag: string): Slot | undefined {
   return definitions.get(childTag)?.slotIn?.[parentTag] ?? definitions.get(parentTag)?.childSlot;
 }
 
+/** Whether a `tag` element is held back from its parent's list until its own child is in: see Slot.required. */
+export function waitsForChild(tag: string): boolean {
+  return definitions.get(tag)?.childSlot?.required === true;
+}
+
 const TEXT_TAGS = ['label', 'button', 'textField', 'textView'];
 
 defineElement('actionBar', { slotIn: { page: { property: 'actionBar' } }, childSlot: { property: 'titleView' } });
@@ -48,4 +59,4 @@ defineElement('formattedString', {
 defineElement('span', { slotIn: { formattedString: { property: 'spans', list: true } } });
 defineElement('segmentedBar', { childSlot: { property: 'items', list: true } });
 defineElement('tabView', { childSlot: { property: 'items', list: true } });
-defineElement('tabViewItem', { childSlot: { property: 'view' } });
+defineElement('tabViewItem', { childSlot: { property: 'view', required: true } });

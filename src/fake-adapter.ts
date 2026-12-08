@@ -398,6 +398,8 @@ export class FakeAdapter implements NativeAdapter<FakeView> {
 
   insertInSlot(parent: FakeView, property: string, child: FakeView, index: number): void {
     if (child.parent) throw new Error(`<${child.tag}> already has a parent`);
+    // As NativeScript's TabView does when its items are set.
+    if (parent.tag === 'tabView' && !child.slots.has('view')) throw new Error('TabViewItem must have a view.');
     const list = (parent.slots.get(property) as FakeView[] | undefined) ?? [];
     list.splice(index, 0, child);
     parent.slots.set(property, list);

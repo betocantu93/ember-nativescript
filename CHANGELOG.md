@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- On a phone, a screen with a `<tabView>` failed to draw with NativeScript's "TabViewItem must have a view": Glimmer
+  puts an element in its parent before the element's children exist, so each `<tabViewItem>` reached the TabView
+  before its content was in it. An item now goes into the TabView when its view does. The tests' views refuse a
+  view-less item as NativeScript does. Plugins can ask the same for their own items with `required: true` on a
+  `childSlot`.
+
 ## 0.3.1 and template 9.2.1
 
 Upgrading from 0.3.0: nothing to change; bump `ember-nativescript` to `^0.3.1`.

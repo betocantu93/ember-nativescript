@@ -16,7 +16,7 @@
 // - What a native toolkit can't do (HTML strings, SVG) throws with a message instead of half-working.
 
 import type { Listener, NativeAdapter } from './adapter.ts';
-import { type Slot, slotFor } from './elements.ts';
+import { type Slot, slotFor, waitsForChild } from './elements.ts';
 
 export const ELEMENT_NODE = 1;
 export const TEXT_NODE = 3;
@@ -178,6 +178,8 @@ export class NativeElement extends NativeParent {
   readonly view: unknown;
   readonly #listeners = new Map<string, Map<Listener, Listener>>();
   #text: string | undefined;
+  /** Whether the child this element waits for (Slot.required) is in. */
+  #filled = false;
 
   constructor(
     document: NativeDocument,
@@ -346,10 +348,18 @@ export class NativeElement extends NativeParent {
     const slot = node instanceof NativeElement ? this.#slotOf(node) : undefined;
 
     if (slot && this.view && (node as NativeElement).view) {
-      const child = (node as NativeElement).view;
-      if (slot.list)
-        this.#adapter.insertInSlot(this.view, slot.property, child, this.#indexIn(slot, node as NativeElement));
-      else this.#adapter.setSlot(this.view, slot.property, child);
+      const element = node as NativeElement;
+      if (slot.list) {
+        // An item that waits for its own child goes in when the child does: see #place.
+        if (element.#ready)
+          this.#adapter.insertInSlot(this.view, slot.property, element.view, this.#indexIn(slot, element));
+        return;
+      }
+      this.#adapter.setSlot(this.view, slot.property, element.view);
+      if (slot.required) {
+        this.#filled = true;
+        if (this.parentNode instanceof NativeElement) this.parentNode.#place(this);
+      }
     } else if (node instanceof NativeElement && node.view && this.view) {
       this.#adapter.insertChild(this.view, node.view, this.#nativeIndexOf(node));
     } else if (node instanceof NativeElement && node.view && !this.view) {
@@ -361,9 +371,16 @@ export class NativeElement extends NativeParent {
     if (!(node instanceof NativeElement) || !node.view || !this.view) return;
 
     const slot = this.#slotOf(node);
-    if (slot?.list) this.#adapter.removeFromSlot(this.view, slot.property, node.view);
-    else if (slot) this.#adapter.setSlot(this.view, slot.property, null);
-    else this.#adapter.removeChild(this.view, node.view);
+    if (slot?.list) {
+      if (node.#ready) this.#adapter.removeFromSlot(this.view, slot.property, node.view);
+    } else if (slot) {
+      if (slot.required && this.#filled) {
+        // Without its child it can't stay in its parent's list either.
+        if (this.parentNode instanceof NativeElement) this.parentNode.#displace(this);
+        this.#filled = false;
+      }
+      this.#adapter.setSlot(this.view, slot.property, null);
+    } else this.#adapter.removeChild(this.view, node.view);
   }
 
   protected override childRemoved(node: NativeNode): void {
@@ -372,6 +389,23 @@ export class NativeElement extends NativeParent {
 
   #slotOf(child: NativeElement): Slot | undefined {
     return slotFor(this.localName, child.localName);
+  }
+
+  /** Whether this element can go into a list of its parent: it waits for no child, or the child is in. */
+  get #ready(): boolean {
+    return this.#filled || !waitsForChild(this.localName);
+  }
+
+  // A child that was waiting for its own child now has it: into the list, where it would have gone.
+  #place(child: NativeElement): void {
+    const slot = this.#slotOf(child);
+    if (slot?.list && this.view && child.view)
+      this.#adapter.insertInSlot(this.view, slot.property, child.view, this.#indexIn(slot, child));
+  }
+
+  #displace(child: NativeElement): void {
+    const slot = this.#slotOf(child);
+    if (slot?.list && this.view && child.view) this.#adapter.removeFromSlot(this.view, slot.property, child.view);
   }
 
   // Where a child view goes among its parent's views: children that went into a slot don't count.
@@ -387,7 +421,8 @@ export class NativeElement extends NativeParent {
   #indexIn(slot: Slot, target: NativeElement): number {
     let index = 0;
     for (let node = this.firstChild; node && node !== target; node = node.nextSibling) {
-      if (node instanceof NativeElement && node.view && this.#slotOf(node)?.property === slot.property) index++;
+      if (node instanceof NativeElement && node.view && node.#ready && this.#slotOf(node)?.property === slot.property)
+        index++;
     }
     return index;
   }
