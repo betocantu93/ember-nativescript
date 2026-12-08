@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Under `ns run`, code that read `__WEB__` threw `ReferenceError: __WEB__ is not defined` as it loaded on the phone:
+  `emberConfig` set it with Vite's `define`, which Vite applies in builds but leaves to its browser client in
+  development. `emberConfig` now also writes `false` into the modules the dev server serves.
 - The template, the examples and the docs use Ember's built-in template keywords (`on`, `fn`, `hash`, `array`, `eq`,
   `not` and the other comparisons) without importing them from `@ember/modifier` or `@ember/helper`. Apps don't need to
   change: an explicit import still works.

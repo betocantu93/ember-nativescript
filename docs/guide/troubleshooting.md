@@ -21,6 +21,17 @@ rm -rf node_modules && pnpm install
 
 The same goes for a 404 on `decorator-transforms/dist/runtime.js`, which is what `@tracked` compiles to.
 
+## `__WEB__ is not defined` under `ns run`
+
+```
+ReferenceError: __WEB__ is not defined
+```
+
+The app reads `__WEB__`, and it was built with ember-nativescript 0.3.0 or earlier. A build replaces `__WEB__` with
+`false`, but the dev server under `ns run` didn't: in development Vite leaves `define` to its browser client, which a
+phone doesn't load. Later versions write the value into what the dev server serves; update `ember-nativescript`. Until
+then, `typeof __WEB__ !== 'undefined' && __WEB__` works in both.
+
 ## pnpm stops with ERR_PNPM_IGNORED_BUILDS
 
 pnpm 11 and later run no install scripts unless told to, and NativeScript needs three. In `pnpm-workspace.yaml`:

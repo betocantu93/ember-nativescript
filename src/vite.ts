@@ -16,6 +16,7 @@ import { mergeConfig, type UserConfig } from 'vite';
 import ember from 'vite-plugin-ember-gts';
 
 import { emberVendorExcludes } from './vendor-excludes.ts';
+import { webFlag } from './web-flag.ts';
 
 export { emberVendorExcludes };
 
@@ -38,8 +39,9 @@ export function emberConfig(
   process.env.NS_VENDOR_EXCLUDE = [...excludes].join(',');
 
   // `__WEB__` is false on a phone, so `if (__WEB__)` blocks are dropped from the bundle (vite-web.ts sets it true).
+  // `define` does it in a build; webFlag in the modules the dev server sends to the phone under `ns run`.
   return mergeConfig(
-    mergeConfig(typescriptConfig({ mode }), { plugins: [ember()], define: { __WEB__: 'false' } }),
+    mergeConfig(typescriptConfig({ mode }), { plugins: [ember(), webFlag(false)], define: { __WEB__: 'false' } }),
     overrides,
   );
 }
