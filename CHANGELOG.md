@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 and template 9.2.1
+
+Upgrading from 0.3.0: nothing to change; bump `ember-nativescript` to `^0.3.1`.
 
 - Under `ns run`, code that read `__WEB__` threw `ReferenceError: __WEB__ is not defined` as it loaded on the phone:
   `emberConfig` set it with Vite's `define`, which Vite applies in builds but leaves to its browser client in

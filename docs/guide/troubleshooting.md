@@ -29,8 +29,8 @@ ReferenceError: __WEB__ is not defined
 
 The app reads `__WEB__`, and it was built with ember-nativescript 0.3.0 or earlier. A build replaces `__WEB__` with
 `false`, but the dev server under `ns run` didn't: in development Vite leaves `define` to its browser client, which a
-phone doesn't load. Later versions write the value into what the dev server serves; update `ember-nativescript`. Until
-then, `typeof __WEB__ !== 'undefined' && __WEB__` works in both.
+phone doesn't load. From 0.3.1, `emberConfig` writes the value into what the dev server serves: update
+`ember-nativescript`. Until then, `typeof __WEB__ !== 'undefined' && __WEB__` works in both.
 
 ## pnpm stops with ERR_PNPM_IGNORED_BUILDS
 
