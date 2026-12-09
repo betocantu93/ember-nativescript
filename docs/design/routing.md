@@ -147,9 +147,11 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 | `tests/routing-tree.test.ts`           |    26 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
 | `tests/routing-web.test.ts`            |    14 | the app with a FakeHistory: history, back/forward, reload, links           |
 | `tests/routing-ember-contract.test.ts` |    12 | one test per Ember assumption                                              |
+| `tests/routing-showcase.test.ts`       |     8 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 137 tests in the main config, 70 of them the routing tree's, plus 3 in the
-template config), with `pnpm try:ember <version>`:
+Results per ember-source (the whole suite: 145 tests in the main config, 78 of them the routing tree's, plus 3 in the
+template config), with `pnpm try:ember <version>`. With the showcase: 7.4.2 and 7.5.0-beta.4 pass all 145; the rows
+below are from before it, with 137:
 
 | ember-source  | Result                                                                                       |
 | ------------- | -------------------------------------------------------------------------------------------- |
@@ -166,6 +168,23 @@ of 16 in Chromium: reload in a nested stack (focused page rendered, the ones und
 back), back and forward, a link from outside (one history entry per prefix, back walks up), a tab tap and back to the
 previous tab with its post, and a reload in tabs.
 
+The showcase (`examples/routing-showcase`, `pnpm web:showcase`; the guide's `docs/guide/routing.md` embeds it) and its
+check (`node scripts/routing-showcase-check.mjs http://localhost:4411/`) pass 59 of 59 in Chromium, against the dev
+server and against the build on a static server: a deep link four levels deep and back at each level, tabs keeping
+their stacks, two instances of the project layout, the same route twice, a modal wizard with its own stack replaced by
+the card it makes, a guard that retries after a login, reload in the deepest stack, back and forward, and the fetch
+counter not moving on a back.
+
+Building it found, and fixed:
+
+- A back to a route without a dynamic segment (a list, a tab's index) ran its `model()` again: the follow passes the
+  kept models through `Route#deserialize` for that transition (`keepModels`, one more Ember touchpoint).
+- On the web, the in-app back was always `history.back()`, wrong when the entry before was another tab or a page a
+  replace took off. Each pushed state now names the page it left (`state.back`); other backs pop the tree and push.
+- `replaceWith` after a pop (a modal or a login closing) replaced the page under it; it now pushes once the focused
+  page is off, and in another tab.
+- A tab's first transition wasn't awaited by `settled()`; a modal route's page was hidden on the web.
+
 ### Not done
 
 - Provisional loading pages (phase 2).
@@ -174,6 +193,8 @@ previous tab with its post, and a reload in tabs.
 - Rapid transitions: history entries are written once pages render, so two transitions in the same tick may share one.
 - An aborted follow after a native pop (a guard on the page a back reveals) leaves the tree and the router apart.
 - `@tabs` changing after render.
+- After a `replaceWith` that closes a modal with several steps, the browser's history keeps the earlier steps' entries:
+  the app's back is right, the browser's back can show the modal again.
 
 ### Only a device can tell
 

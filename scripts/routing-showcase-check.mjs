@@ -29,6 +29,7 @@ function check(name, actual, expected) {
 async function open(name, url = '/') {
   const context = await browser.newContext({
     viewport: { width: 940, height: 790 },
+    ...(record ? { deviceScaleFactor: 2 } : {}),
     ...(record ? { recordVideo: { dir: `${record}/${name}`, size: { width: 940, height: 790 } } } : {}),
   });
   const page = await context.newPage();
@@ -124,6 +125,11 @@ async function inspector(page, label) {
 
 const pause = (page, ms = 600) => (record ? page.waitForTimeout(ms) : Promise.resolve());
 
+/** With RECORD, a screenshot of the phone and the inspector. */
+async function shot(page, name) {
+  if (record) await page.screenshot({ path: `${record}/${name}.png` });
+}
+
 try {
   // 1. A deep link into a nested stack, then back at each level, without fetching again.
   {
@@ -135,6 +141,7 @@ try {
       ['/projects/3/board/cards/9', 'main.projects.project.board.card', 'Outline', true],
     );
     check('deep link: the board under the card', s.focused, ['/projects/3/board', '/projects/3/board/cards/9']);
+    await shot(page, '1-deep-link');
     const fetches = s.fetches;
     await pause(page, 1200);
     await back(page);
@@ -183,6 +190,7 @@ try {
     await tapTab(page, 'Inbox');
     s = await state(page);
     check('and Inbox kept its message', [s.url, s.title], ['/inbox/2', 'Build 2.3']);
+    await shot(page, '2-tabs');
     check('tabs: one fetch, the message', s.fetches, fetches + 1);
     await pause(page);
     await inspector(page, 'Browser back');
@@ -226,6 +234,7 @@ try {
       ['project  /projects/3', 'project  /projects/4'].map((line) => tree.includes(line)),
       [true, true],
     );
+    await shot(page, '3-two-projects');
     const fetches = s.fetches;
     await pause(page);
     await inspector(page, 'System back');
@@ -257,6 +266,7 @@ try {
       [s.url, s.title, s.root],
       ['/people/2?tab=activity', 'Diego Treviño', ['/inbox/1', '/people/1', '/people/2?tab=activity']],
     );
+    await shot(page, '4-same-route');
     const fetches = s.fetches;
     await pause(page);
     await back(page);
@@ -291,6 +301,7 @@ try {
       [s.url, s.focused],
       ['/projects/3/new/details', ['/projects/3/new', '/projects/3/new/details']],
     );
+    await shot(page, '5-modal-wizard');
     await pause(page);
     await back(page);
     s = await state(page);
@@ -349,6 +360,7 @@ try {
     ]);
     const tree = await page.locator('[data-id="tree"]').textContent();
     check('reload: project 3 still under project 4', tree.includes('project  /projects/3'), true);
+    await shot(page, '6-reload');
     const fetches = s.fetches;
     await pause(page);
     await inspector(page, 'System back');
@@ -383,6 +395,7 @@ try {
       [s.url, s.route, s.root],
       ['/login', 'login', ['/settings', '/login']],
     );
+    await shot(page, '7-guard');
     await pause(page, 900);
     await tap(page, 'Log in', { exact: true });
     s = await state(page);
