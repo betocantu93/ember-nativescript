@@ -87,6 +87,28 @@ export class WebFrameHost implements FrameHost<View> {
     slide(page, ['100%', '0%'], previous.page, ['0%', '-30%']).then(finish);
   }
 
+  /** Shows a page in place of the top one, which leaves at once. */
+  replace(page: View, options: ShowOptions): void {
+    const previous = this.#stack.pop();
+    this.#stack.push({ page, backstackVisible: options.backstackVisible });
+    page.classList.add('ns-current');
+    this.frame.append(page);
+    emitLoaded(page);
+    if (previous) {
+      emit(previous.page, 'navigatedFrom', { isBackNavigation: false });
+      previous.page.remove();
+    }
+    emit(page, 'navigatedTo', { isBackNavigation: false });
+  }
+
+  /** Back to `page`: the pages between it and the top one go at once, the top one slides out. */
+  backTo(page: View, options: { animated: boolean }): void {
+    const index = this.#stack.findIndex((entry) => entry.page === page);
+    if (index === -1 || index >= this.#stack.length - 1) return;
+    for (const entry of this.#stack.splice(index + 1, this.#stack.length - index - 2)) entry.page.remove();
+    this.#pop(options.animated);
+  }
+
   back(): void {
     if (this.#stack.length < 2) return;
     // With history, the browser goes back and the popstate does the rest, as when the user presses back.

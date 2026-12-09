@@ -142,8 +142,10 @@ export async function startTreeApplication(options: TreeTestOptions = {}): Promi
       const view = element.view as FakeView;
       const oldIndex = tabs.tabs.indexOf(tabs.active);
       const newIndex = tabs.tabs.indexOf(route);
+      // What a tap does on NativeScript: the property changes, and its change event says so.
       view.props.set('selectedIndex', String(newIndex));
-      view.notify('selectedIndexChanged', { oldIndex, newIndex });
+      view.values.set('selectedIndex', newIndex);
+      view.notify('selectedIndexChange', { propertyName: 'selectedIndex', value: newIndex, oldValue: oldIndex });
       await settled();
     },
     async visit(...args) {

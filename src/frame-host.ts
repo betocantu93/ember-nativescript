@@ -21,6 +21,25 @@ export class FrameNavigationHost implements FrameHost<View> {
     this.frame.goBack();
   }
 
+  /**
+   * NativeScript has no replace: the page on screen is marked to leave the back stack (`backstackVisible: false` on
+   * its NavigationEntry, which Frame reads when navigating away from it), then the new page is navigated to.
+   * Not yet checked on a device.
+   */
+  replace(page: View, options: Parameters<FrameHost['show']>[1]): void {
+    const current = this.frame.currentEntry;
+    if (current) current.backstackVisible = false;
+    this.show(page, options);
+  }
+
+  /** Back to a page under the top one, dropping those between: Frame.goBack(entry). */
+  backTo(page: View, options: { animated: boolean }): void {
+    const entry = this.frame.backStack.find((each) => each.resolvedPage === page);
+    if (!entry) return;
+    if (!options.animated) entry.entry.animated = false;
+    this.frame.goBack(entry);
+  }
+
   showModal(view: View, options: Parameters<FrameHost['showModal']>[1]): void {
     const parent: Page | View = this.frame.currentPage ?? this.frame;
     parent.showModal(view, {

@@ -97,7 +97,8 @@
     "docs:build": "pnpm --filter ember-nativescript-docs build",
     "web:template": "vite -c web.template.config.ts",
     "web:demo": "vite -c web.demo.config.ts",
-    "web:routed": "vite -c web.routed.config.ts"
+    "web:routed": "vite -c web.routed.config.ts",
+    "web:routing": "vite -c web.routing.config.ts"
   },
   "peerDependencies": {
     "@glimmer/component": "^2.0.0",

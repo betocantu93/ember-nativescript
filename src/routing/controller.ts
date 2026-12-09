@@ -451,15 +451,18 @@ export class NavigationController {
     const hosts = frames.map((frame) => this.#frameHost(frame));
     routes.forEach((route, index) => this.#hosts.set(tabs.branch(route), hosts[index]!));
     this.#tabs.set(tabs, { element, hosts });
+    // The selectedIndex property's change event: NativeScript raises it for a tap (and for a set, which finds the tab
+    // already active); the web adapter raises it for a click.
     const onSelected = (data: unknown): void => {
-      const index = (data as { newIndex?: number }).newIndex;
+      const { value, newIndex } = data as { value?: unknown; newIndex?: number };
+      const index = typeof value === 'number' ? value : newIndex;
       const route = index === undefined ? undefined : routes[index];
       if (route !== undefined && route !== tabs.active) this.#tabTapped(tabs, route);
     };
-    element.addEventListener('selectedIndexChanged', onSelected);
+    element.addEventListener('selectedIndexChange', onSelected);
     const detach = this.#attach(entry, page, tabs);
     return () => {
-      element.removeEventListener('selectedIndexChanged', onSelected);
+      element.removeEventListener('selectedIndexChange', onSelected);
       detach();
     };
   }
