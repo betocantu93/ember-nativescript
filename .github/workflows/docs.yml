@@ -2,7 +2,7 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'CHANGELOG.md', '.github/workflows/docs.yml']
+    paths: ['docs/**', 'CHANGELOG.md', '.github/workflows/docs.yml', 'examples/routing-showcase/**', 'src/**', 'components/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,8 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile --filter ember-nativescript-docs
+      # The whole workspace: docs:build builds the routing showcase (examples/routing-showcase) into the docs first.
+      - run: pnpm install --frozen-lockfile
       - run: pnpm docs:build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

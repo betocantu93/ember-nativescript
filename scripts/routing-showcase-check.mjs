@@ -223,7 +223,7 @@ try {
     const tree = await page.locator('[data-id="tree"]').textContent();
     check(
       'the tree holds both projects',
-      ['main.projects.project  /projects/3', 'main.projects.project  /projects/4'].map((line) => tree.includes(line)),
+      ['project  /projects/3', 'project  /projects/4'].map((line) => tree.includes(line)),
       [true, true],
     );
     const fetches = s.fetches;
@@ -348,7 +348,7 @@ try {
       '/projects/4/board/cards/13',
     ]);
     const tree = await page.locator('[data-id="tree"]').textContent();
-    check('reload: project 3 still under project 4', tree.includes('main.projects.project  /projects/3'), true);
+    check('reload: project 3 still under project 4', tree.includes('project  /projects/3'), true);
     const fetches = s.fetches;
     await pause(page);
     await inspector(page, 'System back');

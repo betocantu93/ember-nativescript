@@ -12,30 +12,35 @@ interface Stack {
 
 const PRESETS = ['/projects/3/board/cards/9', '/people/2?tab=activity', '/settings/billing'];
 
-/** The tree, one line per entry; ▸ marks the focused path, ● the selected tab. */
+/**
+ * The tree, one line per entry, each route named after the one that holds it (`card` under the `board` tab); ▸ marks
+ * the focused path, ● the selected tab.
+ */
 export function printTree(tree: TreeApp): string {
   const lines: string[] = [];
-  const stack = (nav: Stack, indent: string, focused: boolean): void => {
+  const short = (route: string, prefix: string): string =>
+    prefix && route.startsWith(`${prefix}.`) ? route.slice(prefix.length + 1) : route;
+  const stack = (nav: Stack, indent: string, focused: boolean, prefix: string): void => {
     nav.entries.forEach((entry, index) => {
       const top = focused && index === nav.entries.length - 1;
       const marks = [entry.modal ? 'modal' : '', entry.status === 'placeholder' ? 'placeholder' : '']
         .filter(Boolean)
         .map((mark) => ` [${mark}]`)
         .join('');
-      lines.push(`${indent}${top ? '▸' : '·'} ${entry.route}  ${entry.url}${marks}`);
-      if (entry.child) child(entry.child, `${indent}   `, top);
+      lines.push(`${indent}${top ? '▸' : '·'} ${short(entry.route, prefix)}  ${entry.url}${marks}`);
+      if (entry.child) child(entry.child, `${indent}  `, top, entry.route);
     });
   };
-  const child = (nav: Nav, indent: string, focused: boolean): void => {
-    if (nav.kind === 'stack') return stack(nav as Stack, indent, focused);
+  const child = (nav: Nav, indent: string, focused: boolean, prefix: string): void => {
+    if (nav.kind === 'stack') return stack(nav as Stack, indent, focused, prefix);
     for (const route of nav.tabs) {
       const active = nav.active === route;
-      lines.push(`${indent}${active ? '●' : '○'} tab ${route}`);
-      stack(nav.branches.get(route) as unknown as Stack, `${indent}   `, focused && active);
+      lines.push(`${indent}${active ? '●' : '○'} tab ${short(route, prefix)}`);
+      stack(nav.branches.get(route) as unknown as Stack, `${indent}  `, focused && active, route);
     }
   };
   lines.push('root stack');
-  stack(tree.controller.root as unknown as Stack, '  ', true);
+  stack(tree.controller.root as unknown as Stack, '', true, '');
   return lines.join('\n');
 }
 

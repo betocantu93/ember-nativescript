@@ -1,0 +1,378 @@
+# Routing (preview)
+
+A preview of `ember-nativescript/routing`: Ember's router decides **where** to go, as in any Ember app, and the
+pages stay in a **tree of stacks and tabs**, as a native app keeps them. A tab keeps its stack while you look at
+another tab, a project opened over another keeps its own tabs, a back shows the page that was there (with its model,
+without loading it again), and on the web each browser history entry knows the whole tree, so back, forward and reload
+show the same pages.
+
+::: warning A spike
+This is on the `spike/routing-tree` branch, not released. The API may change. Everything below runs in a browser
+through the web adapter, and in Node's tests; **nothing has run on a phone yet** (see
+[what isn't done](#not-done-and-what-only-a-device-can-tell)). The [design study](https://github.com/betocantu93/ember-nativescript/blob/spike/routing-tree/docs/design/routing.md)
+has the reasoning.
+:::
+
+The app on this page is [`examples/routing-showcase`](https://github.com/betocantu93/ember-nativescript/tree/spike/routing-tree/examples/routing-showcase):
+one `router.ts`, real-looking screens, a store that takes 350 ms per read and counts them, and, next to the phone, an
+inspector with the URL, the router's route, the tree, `history.length`, the fetch count, and buttons for the system's
+back, the browser's back and forward, reload, and deep links. Every frame below is that app, live, opened at the
+case's URL.
+
+<ShowcaseFrame url="/inbox" />
+
+Locally:
+
+```sh
+pnpm install
+pnpm web:showcase          # the showcase, at http://localhost:5173
+node scripts/routing-showcase-check.mjs http://localhost:5173/   # every case below, in Chromium
+pnpm docs:dev              # this page, with the showcase built into it
+```
+
+## The API
+
+### Starting the app
+
+The app is an Ember Application: a router, routes with `model()` hooks, controllers for query params, services, and a
+template per route. `modules` is what Ember's resolver looks in, by path.
+
+```ts
+// src/main.web.ts: in a browser
+import { createWebTreeApplication, hashHistory } from 'ember-nativescript/routing/web';
+
+void createWebTreeApplication({
+  modules: import.meta.glob(
+    ['./router.ts', './routes/**/*.ts', './controllers/**/*.ts', './services/*.ts', './templates/**/*.gts'],
+    { eager: true },
+  ),
+  history: hashHistory(), // optional: URLs in the hash, for a static host; the default keeps them in the path
+});
+```
+
+```ts
+// src/app.ts: on a phone, the same modules
+import { createNativeTreeApplication } from 'ember-nativescript/routing/native';
+
+void createNativeTreeApplication({ modules });
+```
+
+### Pages and layouts
+
+A route's template is a **page**. A route whose template renders `<Stack />` or `<Tabs />` is a **layout**: its child
+routes' pages go in that navigator. A route without a template adds nothing: its children belong to the navigator
+above. Nothing in `router.ts` says which is which.
+
+```ts
+// src/router.ts
+Router.map(function () {
+  this.route('main', { path: '/' }, function () {
+    // templates/main.gts: <Tabs>
+    this.route('inbox', function () {
+      // no template: the Inbox tab's stack holds its children
+      this.route('message', { path: ':message_id' });
+    });
+    this.route('projects', function () {
+      this.route('project', { path: ':project_id' }, function () {
+        // templates/…/project.gts: <Tabs> again
+        this.route('board', function () {
+          this.route('card', { path: 'cards/:card_id' });
+        });
+        this.route('files', function () {
+          this.route('file', { path: ':file_id' });
+        });
+      });
+    });
+    this.route('settings', function () {
+      this.route('billing');
+    });
+  });
+  // Over the tabs, in the root stack:
+  this.route('people', function () {
+    this.route('person', { path: ':person_id' });
+  });
+  this.route('login');
+  this.route('new-card', { path: '/projects/:project_id/new' }, function () {
+    // a modal with its own <Stack />
+    this.route('details');
+  });
+});
+```
+
+```gts
+// src/templates/main.gts: the tab bar, each tab with its own stack
+import { Tabs, type TabSpec } from 'ember-nativescript/routing';
+
+const TABS: TabSpec[] = [
+  { route: 'main.inbox', title: 'Inbox' },
+  { route: 'main.projects', title: 'Projects' },
+  { route: 'main.settings', title: 'Settings' },
+];
+
+<template><Tabs @tabs={{TABS}} /></template>
+```
+
+Every child route of a `<Tabs>` layout must be one of its tabs: that's why `people`, `login` and `new-card` are
+outside `main`, and why `main` and a project have an index route that goes to their first tab:
+
+```ts
+// src/routes/main/index.ts: "/" opens the first tab
+export default class MainIndexRoute extends Route {
+  @service declare router: RouterService;
+
+  beforeModel(): void {
+    this.router.replaceWith('main.inbox');
+  }
+}
+```
+
+The page that holds a navigator hides its own action bar: the pages inside have theirs.
+
+### What a page gets
+
+Each page is one **entry** of the tree, and gets that entry's own arguments, not the route's last ones:
+
+| Argument      | What                                                                             |
+| ------------- | -------------------------------------------------------------------------------- |
+| `@model`      | the model this entry was opened with. Project 3's board keeps project 3's.       |
+| `@query`      | this entry's query params, as strings.                                           |
+| `@nav`        | `back()` and `canGoBack` for this page, and `key`, the entry's key in the tree.  |
+| `@controller` | the route's controller, which Ember keeps one of per route (so prefer `@query`). |
+
+```gts
+// src/components/Back.gts: the page's back button
+const Back: TOC<{ Args: { nav: EntryNavigation; text?: string } }> = <template>
+  {{#if @nav.canGoBack}}
+    <navigationButton text={{if @text @text 'Back'}} {{on 'tap' @nav.back}} />
+  {{/if}}
+</template>;
+```
+
+Going somewhere is the router's: `router.transitionTo('main.projects.project', '4')`, `replaceWith`, query params.
+The tree then shows the destination: a page in a stack below the top is popped back to, a new one is pushed (or, for
+`replaceWith`, put in the top one's place), and a page in another tab selects that tab.
+
+### Back
+
+- The **system's back** (Android's button, iOS's swipe, the inspector's "System back") pops the innermost focused
+  stack that has more than one page. At the root of a nested stack (a project's board), it leaves the page that holds
+  the stack, with everything inside it.
+- `@nav.back()` does the same from a page.
+- The router then follows with the models the pages kept: **no `model()` runs again**, for dynamic segments
+  (`:project_id`) and for routes without one (a list, a tab's index) alike. The fetch counter shows it.
+- On the web, a back goes back in the browser's history when the entry before is the page the pop shows. When it
+  isn't (the entry before is another tab, or a page a `replaceWith` took off), the tree pops, and the new page gets a
+  history entry of its own.
+
+### URLs, deep links and reload
+
+- Each page has its URL; the address bar shows the focused page's.
+- On the web, each history entry's `history.state` holds the **whole tree** (routes, params, query params, keys; no
+  models). Back and forward restore it: pages with the same keys stay as they are, missing ones come back.
+- A **reload** renders only the focused page; the pages under it come back as **placeholders** (the `loading`
+  template) and load their model when a back shows them.
+- A **link from outside** (no state) opens over `/` and the shorter URLs the router knows, each in the stack it belongs
+  to, so a back walks up: `/projects/3/board/cards/9` opens Inbox, then Projects, project 3's board, and the card.
+- `hashHistory()` keeps the URLs in the hash (`index.html#/projects/3`): a static host serves a reload or a link
+  without a rewrite rule. It's what this page's frames use.
+
+### Modals
+
+A route with `presentation = 'modal'` shows as a modal over the stack it's in. Its template can hold a `<Stack />`:
+the modal then has a stack of its own. A back at that stack's root closes the modal.
+
+```ts
+// src/routes/new-card.ts
+export default class NewCardRoute extends Route {
+  presentation = 'modal';
+  @service declare store: Store;
+
+  async model({ project_id }: { project_id: string }) {
+    return new Draft(await this.store.project(project_id));
+  }
+}
+```
+
+## The cases
+
+Each frame opens the showcase at the case's URL, as a link from outside would. The inspector's tree marks the focused
+page with ▸ and the selected tab with ●.
+
+### Tabs, each with its own stack
+
+Open the card, switch to Inbox, open a message, switch back to Projects: the card is still there, and Inbox kept its
+message. The fetch counter only moves for the message.
+
+<ShowcaseFrame url="/projects/3/board/cards/9" />
+
+The tab bar is `templates/main.gts` above: `<Tabs>` with three routes. A tap on a tab goes back to the page that tab
+was showing, with its model; a tab's first visit goes to its route.
+
+### A deep link into a nested stack, and back at each level
+
+`/projects/3/board/cards/9` is four levels deep: the root stack, the Projects tab's stack, project 3's Board tab's
+stack, and the card. Press **System back** three times: the card, then the board (the board's stack is at its root,
+so project 3 leaves the Projects stack), then the projects list. The fetch count doesn't move.
+
+The deep link built the stack from the URL's prefixes, each its own history entry: **Browser back** walks the same
+way.
+
+### Two instances of one layout
+
+A project's page is a layout with tabs of its own:
+
+```gts
+// src/templates/main/projects/project.gts
+const TABS: TabSpec[] = [
+  { route: 'main.projects.project.board', title: 'Board' },
+  { route: 'main.projects.project.files', title: 'Files' },
+];
+
+<template><Tabs @tabs={{TABS}} /></template>
+```
+
+Filter project 3's board by **Doing**, then open **Design system** under "Related projects": project 4 opens over
+project 3, with its own Board and Files tabs and their stacks. Open a file in project 4's Files tab, then go back
+twice: project 4 leaves, and project 3 is as you left it, filter included. The tree in the inspector shows both
+projects, each with its tabs.
+
+<ShowcaseFrame url="/projects/3/board" />
+
+### The same route twice
+
+A person's colleagues open the same route, over this one: `/people/1`, then `/people/2`. Each entry has its own model
+and its own `?tab`; a back from person 2 shows person 1 as it was, without fetching.
+
+<ShowcaseFrame url="/people/1" />
+
+```gts
+// src/templates/people/person.gts (part)
+pick = (event: { value: number }): void => {
+  const tab = event.value === 1 ? 'activity' : null;
+  // replaceWith: the tab changes this entry; a back leaves the person.
+  this.router.replaceWith({ queryParams: { tab } });
+};
+```
+
+### Query params per entry
+
+The board's filter is a query param (`?column=Doing`) on the board's route. Its controller declares it, as in any
+Ember app, but the page reads the entry's `@query`: project 3's board and project 4's, one over the other, each keep
+their own. A filter uses `replaceWith`, so it changes the entry instead of adding a page to go back to.
+
+```gts
+// src/templates/main/projects/project/board/index.gts (part)
+get column(): string {
+  return this.args.query.column ?? 'All';
+}
+
+filter = (column: string): void => {
+  this.router.replaceWith({ queryParams: { column: column === 'All' ? null : column } });
+};
+```
+
+<ShowcaseFrame url="/projects/4/board?column=Doing" />
+
+### A modal with its own stack, and replaceWith
+
+Tap **+ Card**: the new-card wizard is a modal over the tabs, with a stack of its own for its steps. Step 2's back
+goes to step 1, with the title you typed; step 1's **Cancel** closes the modal. **Create card** makes the card, and
+`replaceWith` puts it in the wizard's place: the modal closes, the card is pushed on the board's stack, and a back
+from it goes to the board, not to the wizard.
+
+<ShowcaseFrame url="/projects/3/board" />
+
+```gts
+// src/templates/new-card.gts: the modal's page holds a stack
+import { Stack } from 'ember-nativescript/routing';
+
+<template><Stack /></template>
+```
+
+```ts
+// src/templates/new-card/details.gts (part)
+create = async (): Promise<void> => {
+  const draft = this.args.model;
+  const card = await this.store.createCard(draft.project.id, draft.title, draft.column);
+  this.router.replaceWith('main.projects.project.board.card', draft.project.id, card.id);
+};
+```
+
+### A guard that retries
+
+Settings › Billing needs a login. Its route stops the transition in `beforeModel` and opens `/login` over the tabs;
+logging in retries the stopped transition with `method('replace')`, so billing takes the login's place: a back from
+billing goes to Settings, not to the login page. The login is kept for the session (`sessionStorage`), so a reload of
+billing stays there; **Log out** in Settings to try again.
+
+<ShowcaseFrame url="/settings" />
+
+```ts
+// src/routes/main/settings/billing.ts
+export default class BillingRoute extends Route {
+  @service declare auth: Auth;
+  @service declare router: RouterService;
+
+  beforeModel(transition: Transition): void {
+    if (this.auth.loggedIn) return;
+    this.auth.attempted = transition;
+    this.router.transitionTo('login');
+  }
+}
+```
+
+```ts
+// src/services/auth.ts (part)
+login(name: string): Transition | undefined {
+  this.user = name;
+  const attempted = this.attempted;
+  this.attempted = null;
+  return attempted?.retry().method('replace');
+}
+```
+
+### Reload in a nested stack
+
+Open **Design system** from project 3's board, open a card, then press **Reload**: the same card comes back, with
+project 4 still over project 3. The pages under it are placeholders (the tree marks them); a back fills each in,
+which is the only time the fetch count moves.
+
+<ShowcaseFrame url="/projects/3/board" />
+
+### Back doesn't load again
+
+Every page above has the fetch counter at its foot, and the inspector shows it too. Each read takes 350 ms: a page you
+go back to shows at once, with the model it had.
+
+## How it's tested
+
+- **In Node**, with the fake adapter, fake Frames and a FakeHistory, through the real Ember router:
+  `tests/routing-*.test.ts`, including `tests/routing-showcase.test.ts`, which runs this app's cases.
+  `pnpm try:ember <version>` runs the suite against another ember-source; it passes on 7.4.2 (the minimum) and the
+  7.5 beta.
+- **In Chromium**: `scripts/routing-showcase-check.mjs` taps through every case above (59 checks), against the dev
+  server or the built showcase on a static server.
+- `tests/routing-ember-contract.test.ts` names each thing the tree relies on in Ember's router, so a change there
+  fails a test instead of an app.
+
+## Not done, and what only a device can tell
+
+::: warning Not done
+
+- Provisional loading pages: while a slow `model()` runs, the page you're on stays, with no sign of loading (the
+  inspector shows the read in flight).
+- `<Link>` and an active-link state; error pages (a failed transition stays on the page).
+- Tabs' back: at a tab's root, the system's back leaves the tabs' page instead of going to the first tab.
+- Rapid transitions in the same tick may share one history entry. An aborted follow after a native pop (a guard on
+  the page a back reveals) leaves the tree and the router apart.
+- After a `replaceWith` closed a modal, the browser's history still has the modal's first step: the app's back is
+  right, but the browser's back, pressed twice, can show the wizard again.
+- `@tabs` changing after render; slide direction on the browser's back and forward.
+  :::
+
+::: danger Only a device can tell
+Nothing above has run on a phone. Not verified: NativeScript Frames nested in tabs and in pushed pages (and which Frame
+Android's back and iOS's swipe act on), `Frame.goBack(entry)` for a back of several pages, replacing a page in a
+Frame's back stack, a Page with a Frame shown as a modal, a real TabView's `selectedIndexChange`, and releasing a page
+while its pop animation still shows it.
+:::

@@ -22,12 +22,14 @@ body.showcase {
 }
 
 .phone {
+  --bezel: 10px;
+  --radius: 46px;
   position: relative;
   flex: none;
   width: 375px;
   height: 740px;
-  border: 10px solid #1c1c1e;
-  border-radius: 46px;
+  border: var(--bezel) solid #1c1c1e;
+  border-radius: var(--radius);
   overflow: hidden;
   background: #fff;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
@@ -41,7 +43,8 @@ body.showcase {
   left: 0;
   width: auto;
   transform: none;
-  border-radius: 0;
+  /* The phone's rounding clips the app's layers too. */
+  border-radius: calc(var(--radius) - var(--bezel));
   box-shadow: none;
 }
 
@@ -167,15 +170,21 @@ body.embed .stage {
 }
 
 body.embed .phone {
-  width: 340px;
-  height: 640px;
-  border-width: 8px;
-  border-radius: 40px;
+  --bezel: 8px;
+  --radius: 40px;
+  width: 300px;
+  height: 610px;
 }
 
 body.embed .inspector {
-  min-width: 260px;
+  flex-basis: 240px;
+  min-width: 240px;
   padding: 12px 14px;
+  font-size: 13px;
+}
+
+body.embed .inspector pre {
+  font-size: 11px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -192,4 +201,8 @@ body.embed .inspector {
     color: inherit;
     border-color: #3a3a3c;
   }
+}
+
+body.embed .inspector .open {
+  display: none;
 }
