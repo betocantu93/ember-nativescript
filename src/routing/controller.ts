@@ -85,6 +85,15 @@ interface TabsBinding {
 
 const controllers = new WeakMap<NativeDocument, NavigationController>();
 
+/** How many keys of the entries before it a history entry keeps. */
+const TRAIL = 50;
+/** How long a rewind waits for its popstate before it writes anyway. */
+const REWIND_TIMEOUT = 1000;
+
+/** The keys of the history entries before this one, oldest first: none from a state an older version wrote. */
+const trailOf = (state: TreeHistoryState): string[] =>
+  Array.isArray(state.trail) ? state.trail.filter((key): key is string => typeof key === 'string') : [];
+
 /** What a page gets as `@nav`: its own place in the tree. */
 export class EntryNavigation {
   constructor(
@@ -143,6 +152,10 @@ export class NavigationController {
   #first = true;
   #work: Promise<unknown> = Promise.resolve();
   #stopPop: (() => void) | undefined;
+  /** A history write waiting for a rewind's popstate. */
+  #writing: Promise<void> | undefined;
+  /** Takes the popstate a rewind brings instead of following it. */
+  #skipPop: (() => void) | undefined;
 
   constructor(options: NavigationControllerOptions) {
     this.instance = options.instance;
@@ -570,21 +583,33 @@ export class NavigationController {
     return true;
   }
 
-  // On the web, a back is the browser's when the history entry before this one shows what the pop shows: the popstate
+  // On the web, a back is the browser's when an entry before this one in history shows the page the pop shows, and the
+  // entries in between are of the pages the pop takes off (step 2 of a wizard its stack around closes): the popstate
   // does the rest. Otherwise (the entry before is another tab, or a page a replace took off), the tree pops, and the
   // router's transition pushes an entry.
   #back(stack: StackNav): void {
-    if (this.history && stack === backTarget(this.root) && this.#historyShows(stack.entries.at(-2))) {
-      this.history.back();
+    const distance = this.history ? this.#historyDistance(stack) : 0;
+    if (distance > 0) {
+      this.history!.go(-distance);
       return;
     }
     this.#pop(stack, stack.entries.length - 2, true);
     this.#follow();
   }
 
-  #historyShows(entry: TreeEntry | undefined): boolean {
+  /** How many entries back history shows what popping `stack`'s top shows; 0 when no entry the tree wrote does. */
+  #historyDistance(stack: StackNav): number {
+    const top = stack.top;
+    const target = stack.entries.at(-2);
+    if (!top || !target || !focusedPath(this.root).includes(top)) return 0;
     const state = this.history!.state;
-    return entry !== undefined && isTreeState(state) && state.back === focusedKeyOf(entry);
+    if (!isTreeState(state)) return 0;
+    const trail = trailOf(state);
+    const index = trail.lastIndexOf(focusedKeyOf(target));
+    if (index < 0) return 0;
+    const leaving = new Set([top.key, ...[...entriesIn(top.child)].map((entry) => entry.key)]);
+    const skipped = trail.slice(index + 1);
+    return skipped.every((key) => leaving.has(key)) ? trail.length - index : 0;
   }
 
   // A page left on its own: the Frame went back (Android's back, iOS's swipe) or a modal was swiped away.
@@ -640,24 +665,74 @@ export class NavigationController {
     const history = this.history;
     const leaf = focusedLeaf(this.root);
     if (!history || !leaf) return;
-    const url = context.url;
+    const write = { key: leaf.key, url: context.url, tree: snapshot(this.root) };
     const current = isTreeState(history.state) ? history.state : undefined;
-    const same = current?.key === leaf.key && history.url === url;
-    const replace = context.replaceHistory || context.method === 'replace' || same;
-    // A push remembers the page it left; a replace keeps what the entry it replaces remembered.
-    const back = replace ? current?.back : current?.key;
+    // A rewind (below) is under way: this write waits for it.
+    if (this.#writing) {
+      const after = this.#writing.then(() =>
+        this.#write(write, context.replaceHistory || context.method === 'replace' ? 'replace' : 'push'),
+      );
+      this.#writing = after;
+      this.#work = this.#work.then(() => after);
+      return;
+    }
+    const same = current?.key === leaf.key && history.url === write.url;
+    if (context.replaceHistory || same) return this.#write(write, 'replace');
+    if (context.method !== 'replace') return this.#write(write, 'push');
+    // A replace that took pages off with it (the wizard the new card takes the place of): history goes back to the
+    // entry of the newest page still in the tree, and the new page is pushed after it, so neither back nor forward
+    // shows the pages that went.
+    const trail = current ? trailOf(current) : [];
+    const alive = new Set([...entriesIn(this.root)].map((entry) => entry.key));
+    let gone = 0;
+    while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
+    if (gone === 0 || gone === trail.length) return this.#write(write, 'replace');
+    const expected = trail[trail.length - 1 - gone]!;
+    this.#writing = this.#rewind(gone + 1).then(() => {
+      const now = history.state;
+      // Back where expected: push after it. Anywhere else (the browser didn't move), the replace as it was.
+      this.#write(write, isTreeState(now) && now.key === expected ? 'push' : 'replace');
+    });
+    const writing = this.#writing;
+    this.#work = this.#work.then(() => writing);
+    void writing.finally(() => {
+      if (this.#writing === writing) this.#writing = undefined;
+    });
+  }
+
+  #write(write: { key: string; url: string; tree: NavSnap }, method: 'push' | 'replace'): void {
+    const history = this.history!;
+    const current = isTreeState(history.state) ? history.state : undefined;
+    // A push adds the entry it leaves to the trail; a replace keeps the trail of the entry it replaces.
+    const trail = current ? (method === 'push' ? [...trailOf(current), current.key] : trailOf(current)) : [];
     const state: TreeHistoryState = {
       app: 'ember-nativescript',
-      key: leaf.key,
-      tree: snapshot(this.root),
-      ...(back ? { back } : {}),
+      key: write.key,
+      tree: write.tree,
+      ...(trail.length ? { trail: trail.slice(-TRAIL) } : {}),
     };
-    if (replace) history.replace(state, url);
-    else history.push(state, url);
+    if (method === 'replace') history.replace(state, write.url);
+    else history.push(state, write.url);
+  }
+
+  /** Goes `distance` entries back in history, for a write: the popstate it brings isn't a back to follow. */
+  #rewind(distance: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        if (this.#skipPop === done) this.#skipPop = undefined;
+        resolve();
+      };
+      // The browser doesn't send popstate when it can't go back that far.
+      const timer = setTimeout(done, REWIND_TIMEOUT);
+      this.#skipPop = done;
+      this.history!.go(-distance);
+    });
   }
 
   // The browser's back or forward: the tree goes to the entry's snapshot, then the router follows.
   #onPop = (state: unknown): void => {
+    if (this.#skipPop) return this.#skipPop();
     const url = this.history!.url;
     if (isTreeState(state)) {
       try {

@@ -103,6 +103,7 @@ describe('the routing showcase', () => {
   it('presents the wizard as a modal with its own stack; replaceWith puts the new card in its place', async () => {
     const history = new FakeHistory('/projects/3/board');
     await start('/projects/3/board', history);
+    const board = history.urls.slice(0, history.index + 1);
     await app!.visit('new-card', '3');
     expect(app!.controller.root.top!.modal).toBe(true);
     await app!.visit('new-card.details');
@@ -113,10 +114,65 @@ describe('the routing showcase', () => {
     expect(urls(app!.controller.root)).toEqual([`/projects/3/board/cards/${card.id}`]);
     expect(app!.urls).toEqual(['/projects/3/board', `/projects/3/board/cards/${card.id}`]);
     expect(app!.frame.modals).toHaveLength(0);
-    // The wizard's step 2 entry became the card's; step 1's is still in history, so the back is the tree's own.
+    // The wizard's history entries went with it: the card's entry is right after the board's.
+    expect(history.urls).toEqual([...board, `/projects/3/board/cards/${card.id}`]);
     await back();
     expect([app!.router.currentURL, title()]).toEqual(['/projects/3/board', '🎤 EmberConf talk']);
     expect(app!.controller.root.entries).toHaveLength(1);
+    // The in-app back went back in history: no entry pushed.
+    expect(history.index).toBe(board.length - 1);
+    expect(history.urls).toHaveLength(board.length + 1);
+  });
+
+  it('the browser’s back after the wizard created a card shows the board, not the wizard; forward, the card', async () => {
+    const history = new FakeHistory('/projects/3/board');
+    await start('/projects/3/board', history);
+    const board = history.urls.slice(0, history.index + 1);
+    await app!.visit('new-card', '3');
+    await app!.visit('new-card.details');
+    const card = await store().createCard('3', 'Q&A slide', 'Doing');
+    await app!.replaceWith('main.projects.project.board.card', '3', card.id);
+    expect(history.urls).toEqual([...board, `/projects/3/board/cards/${card.id}`]);
+
+    await app!.browserBack();
+    expect([app!.router.currentURL, title()]).toEqual(['/projects/3/board', '🎤 EmberConf talk']);
+    expect(app!.frame.modals).toHaveLength(0);
+    await app!.browserForward();
+    expect(app!.router.currentURL).toBe(`/projects/3/board/cards/${card.id}`);
+    expect(app!.frame.modals).toHaveLength(0);
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('cancels the wizard from step 2’s back and step 1’s Cancel: history goes back, the wizard isn’t there', async () => {
+    const history = new FakeHistory('/projects/3/board');
+    await start('/projects/3/board', history);
+    const board = history.index;
+    await app!.visit('new-card', '3');
+    await app!.visit('new-card.details');
+    await back();
+    expect(app!.router.currentURL).toBe('/projects/3/new');
+    await back();
+    expect([app!.router.currentURL, title()]).toEqual(['/projects/3/board', '🎤 EmberConf talk']);
+    expect(app!.frame.modals).toHaveLength(0);
+    // Each back went back in history, so the browser's back has nothing of the wizard's before the board.
+    expect(history.index).toBe(board);
+  });
+
+  it('closes the whole wizard from step 2 (a back on the stack around it): history goes back two entries', async () => {
+    const history = new FakeHistory('/projects/3/board');
+    await start('/projects/3/board', history);
+    const board = history.index;
+    await app!.visit('new-card', '3');
+    await app!.visit('new-card.details');
+    const wizard = app!.controller.root.top!;
+    app!.controller.backFrom(wizard);
+    await Promise.resolve();
+    await app!.settled();
+    expect([app!.router.currentURL, title()]).toEqual(['/projects/3/board', '🎤 EmberConf talk']);
+    expect(app!.frame.modals).toHaveLength(0);
+    expect(history.index).toBe(board);
+    await app!.browserForward();
+    expect(app!.router.currentURL).toBe('/projects/3/new');
   });
 
   it('guards billing: the login, then the transition it stopped, in the login’s place', async () => {

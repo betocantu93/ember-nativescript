@@ -160,9 +160,11 @@ The tree then shows the destination: a page in a stack below the top is popped b
 - `@nav.back()` does the same from a page.
 - The router then follows with the models the pages kept: **no `model()` runs again**, for dynamic segments
   (`:project_id`) and for routes without one (a list, a tab's index) alike. The fetch counter shows it.
-- On the web, a back goes back in the browser's history when the entry before is the page the pop shows. When it
-  isn't (the entry before is another tab, or a page a `replaceWith` took off), the tree pops, and the new page gets a
-  history entry of its own.
+- On the web, a back goes back in the browser's history to the entry that shows the page the pop shows, over the
+  entries of the pages it takes off with it (closing a wizard from step 2 goes back two entries). When no entry does
+  (the entry before is another tab), the tree pops, and the new page gets a history entry of its own.
+- A `replaceWith` that takes pages off with it (the wizard the new card takes the place of) goes back in history over
+  their entries first, then pushes the new page: neither the browser's back nor its forward shows them again.
 
 ### URLs, deep links and reload
 
@@ -278,7 +280,8 @@ filter = (column: string): void => {
 Tap **+ Card**: the new-card wizard is a modal over the tabs, with a stack of its own for its steps. Step 2's back
 goes to step 1, with the title you typed; step 1's **Cancel** closes the modal. **Create card** makes the card, and
 `replaceWith` puts it in the wizard's place: the modal closes, the card is pushed on the board's stack, and a back
-from it goes to the board, not to the wizard.
+from it goes to the board, not to the wizard. So does the browser's back: the wizard's history entries went with it
+(the inspector's `history.length` is the board's plus one).
 
 <ShowcaseFrame url="/projects/3/board" />
 
@@ -365,8 +368,6 @@ go back to shows at once, with the model it had.
 - Tabs' back: at a tab's root, the system's back leaves the tabs' page instead of going to the first tab.
 - Rapid transitions in the same tick may share one history entry. An aborted follow after a native pop (a guard on
   the page a back reveals) leaves the tree and the router apart.
-- After a `replaceWith` closed a modal, the browser's history still has the modal's first step: the app's back is
-  right, but the browser's back, pressed twice, can show the wizard again.
 - `@tabs` changing after render; slide direction on the browser's back and forward.
   :::
 

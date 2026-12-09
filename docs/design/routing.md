@@ -169,18 +169,23 @@ back), back and forward, a link from outside (one history entry per prefix, back
 previous tab with its post, and a reload in tabs.
 
 The showcase (`examples/routing-showcase`, `pnpm web:showcase`; the guide's `docs/guide/routing.md` embeds it) and its
-check (`node scripts/routing-showcase-check.mjs http://localhost:4411/`) pass 59 of 59 in Chromium, against the dev
+check (`node scripts/routing-showcase-check.mjs http://localhost:4411/`) pass 66 of 66 in Chromium, against the dev
 server and against the build on a static server: a deep link four levels deep and back at each level, tabs keeping
 their stacks, two instances of the project layout, the same route twice, a modal wizard with its own stack replaced by
-the card it makes, a guard that retries after a login, reload in the deepest stack, back and forward, and the fetch
-counter not moving on a back.
+the card it makes (and the browser's back and forward after it), a guard that retries after a login, reload in the
+deepest stack, back and forward, and the fetch counter not moving on a back.
 
 Building it found, and fixed:
 
 - A back to a route without a dynamic segment (a list, a tab's index) ran its `model()` again: the follow passes the
   kept models through `Route#deserialize` for that transition (`keepModels`, one more Ember touchpoint).
 - On the web, the in-app back was always `history.back()`, wrong when the entry before was another tab or a page a
-  replace took off. Each pushed state now names the page it left (`state.back`); other backs pop the tree and push.
+  replace took off. Each state now keeps the focused keys of the entries before it (`state.trail`, the last 50): a
+  back goes `history.go(-n)` to the entry that shows the page it pops to, when the entries in between are the pages
+  it takes off; other backs pop the tree and push.
+- A `replaceWith` that closed the wizard left its steps' entries in history, so the browser's back showed the wizard
+  again. A replace whose trail ends in pages no longer in the tree now goes back over them (`history.go`, its
+  popstate not followed), then pushes, as React Navigation's web history does; forward then shows the new page.
 - `replaceWith` after a pop (a modal or a login closing) replaced the page under it; it now pushes once the focused
   page is off, and in another tab.
 - A tab's first transition wasn't awaited by `settled()`; a modal route's page was hidden on the web.
@@ -193,8 +198,6 @@ Building it found, and fixed:
 - Rapid transitions: history entries are written once pages render, so two transitions in the same tick may share one.
 - An aborted follow after a native pop (a guard on the page a back reveals) leaves the tree and the router apart.
 - `@tabs` changing after render.
-- After a `replaceWith` that closes a modal with several steps, the browser's history keeps the earlier steps' entries:
-  the app's back is right, the browser's back can show the modal again.
 
 ### Only a device can tell
 

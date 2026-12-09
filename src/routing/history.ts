@@ -1,7 +1,7 @@
 // The browser's history as the routing tree uses it, and a fake one for tests.
 //
-// Each history entry's state is `{ app, key, tree }`: the snapshot of the whole navigation tree at that entry, and the
-// key of its focused page. That is all a reload needs (the URL is the location's), and all a back or forward needs to
+// Each history entry's state is `{ app, key, tree, trail }`: the snapshot of the whole navigation tree at that entry,
+// the key of its focused page, and the keys of the entries before it. That is all a reload needs (the URL is the location's), and all a back or forward needs to
 // know which pages to keep. Nothing goes to sessionStorage or a table in memory.
 
 import { isNavSnap, type NavSnap } from './tree.ts';
@@ -13,11 +13,12 @@ export interface TreeHistoryState {
   key: string;
   tree: NavSnap;
   /**
-   * The focused page's key in the history entry before this one, when the tree pushed this one. A back whose pop
-   * shows that page goes back in history; any other back pops the tree and pushes an entry, so the browser's history
-   * never shows a page a back took off (a wizard the new card replaced, a login the page it led to replaced).
+   * The focused page's key in each history entry before this one that the tree wrote, oldest first (the last 50): the
+   * entry `n` before this one is `trail.at(-n)`. A back goes back in history to the entry that shows the page it pops
+   * to, skipping the entries of the pages it takes off with it (a wizard's steps), so the browser's back never shows
+   * them again. A replace that took pages off (a wizard the new card replaced) goes back over their entries first.
    */
-  back?: string;
+  trail?: string[];
 }
 
 export function isTreeState(value: unknown): value is TreeHistoryState {
@@ -34,6 +35,8 @@ export interface HistoryPort {
   push(state: TreeHistoryState, url: string): void;
   replace(state: TreeHistoryState, url: string): void;
   back(): void;
+  /** Moves `delta` entries in history, as `history.go`: a popstate follows. */
+  go(delta: number): void;
   /** Listens to the browser's back and forward. Returns the function that stops listening. */
   onPop(listener: (state: unknown) => void): () => void;
 }
@@ -52,6 +55,7 @@ export function browserHistory(rootURL = '/'): HistoryPort {
     push: (state, url) => history.pushState(state, '', root + url),
     replace: (state, url) => history.replaceState(state, '', root + url),
     back: () => history.back(),
+    go: (delta) => history.go(delta),
     onPop(listener) {
       const handler = (event: PopStateEvent): void => listener(event.state);
       addEventListener('popstate', handler);
@@ -76,6 +80,7 @@ export function hashHistory(): HistoryPort {
     push: (state, url) => history.pushState(state, '', `${page()}#${url}`),
     replace: (state, url) => history.replaceState(state, '', `${page()}#${url}`),
     back: () => history.back(),
+    go: (delta) => history.go(delta),
     onPop(listener) {
       const handler = (event: PopStateEvent): void => listener(event.state);
       addEventListener('popstate', handler);

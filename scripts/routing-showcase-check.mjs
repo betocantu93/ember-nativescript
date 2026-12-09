@@ -105,6 +105,13 @@ async function back(page) {
   await settle(page);
 }
 
+/** The browser's back or forward button (`history.go(delta)`). */
+async function browserGo(page, delta) {
+  await page.evaluate((delta) => history.go(delta), delta);
+  await page.waitForTimeout(100);
+  await settle(page);
+}
+
 /** Taps a filter chip. */
 async function chip(page, name) {
   await page.locator('#phone .chip').filter({ hasText: name, visible: true }).last().click();
@@ -340,6 +347,59 @@ try {
     );
     check('wizard: no errors', [s.errors, page.errors], [[], []]);
     await pause(page);
+    await close(page);
+  }
+
+  // 5b. The browser's back and forward after the wizard: its pages' history entries go with it.
+  {
+    const page = await open('5b-wizard-history', '/projects/3/board');
+    let s = await state(page);
+    const board = s.history;
+    await tap(page, '+ Card');
+    await page.locator('#card-title').fill('Q&A slide');
+    await tap(page, 'Next', { exact: true });
+    await tap(page, 'Create card');
+    s = await state(page);
+    check(
+      'create: one history entry after the board’s, the wizard’s gone',
+      [s.url, s.history],
+      ['/projects/3/board/cards/17', board + 1],
+    );
+    await browserGo(page, -1);
+    s = await state(page);
+    check(
+      'browser back from the new card: the board, no wizard',
+      [s.url, s.title, s.root.length, s.onScreen],
+      ['/projects/3/board', '🎤 EmberConf talk', 1, true],
+    );
+    await browserGo(page, 1);
+    s = await state(page);
+    check(
+      'browser forward: the new card, no wizard',
+      [s.url, s.title, s.root.length],
+      ['/projects/3/board/cards/17', 'Q&A slide', 1],
+    );
+    await back(page);
+    s = await state(page);
+    check(
+      'in-app back from the card: history’s back, no entry pushed',
+      [s.url, s.history],
+      ['/projects/3/board', board + 1],
+    );
+    await tap(page, '+ Card');
+    await tap(page, 'Next', { exact: true });
+    await back(page);
+    await back(page);
+    s = await state(page);
+    check('step 2’s back, then Cancel: the board', [s.url, s.root.length], ['/projects/3/board', 1]);
+    await browserGo(page, -1);
+    s = await state(page);
+    check(
+      'browser back after Cancel: before the board, never the wizard',
+      [s.url, s.root.includes('/projects/3/new')],
+      ['/projects', false],
+    );
+    check('wizard history: no errors', [s.errors, page.errors], [[], []]);
     await close(page);
   }
 
