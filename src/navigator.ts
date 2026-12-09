@@ -35,6 +35,10 @@ export interface ModalHostOptions {
 export interface FrameHost<View = unknown> {
   show(page: View, options: ShowOptions): void;
   back(): void;
+  /** Shows `page` in place of the one on top, which leaves the stack (the routing tree's replaceWith). */
+  replace?(page: View, options: ShowOptions): void;
+  /** Goes back to `page`, a page under the top one, dropping every page above it at once. */
+  backTo?(page: View, options: { animated: boolean }): void;
   showModal(view: View, options: ModalHostOptions): void;
   closeModal(view: View, result: unknown): void;
 }

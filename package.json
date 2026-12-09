@@ -62,6 +62,22 @@
       "types": "./dist/src/vite-web.d.ts",
       "default": "./dist/src/vite-web.js"
     },
+    "./routing": {
+      "types": "./dist/src/routing/index.d.ts",
+      "default": "./dist/src/routing/index.js"
+    },
+    "./routing/native": {
+      "types": "./dist/src/routing/native.d.ts",
+      "default": "./dist/src/routing/native.js"
+    },
+    "./routing/web": {
+      "types": "./dist/src/routing/web.d.ts",
+      "default": "./dist/src/routing/web.js"
+    },
+    "./routing/testing": {
+      "types": "./dist/src/routing/testing.d.ts",
+      "default": "./dist/src/routing/testing.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,

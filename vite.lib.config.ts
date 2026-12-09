@@ -36,6 +36,10 @@ export default defineConfig({
         'src/web': 'src/web.ts',
         'src/web-core': 'src/web-core.ts',
         'src/vite-web': 'src/vite-web.ts',
+        'src/routing/index': 'src/routing/index.ts',
+        'src/routing/native': 'src/routing/native.ts',
+        'src/routing/web': 'src/routing/web.ts',
+        'src/routing/testing': 'src/routing/testing.ts',
       },
     },
     rolldownOptions: {

@@ -1,0 +1,728 @@
+// The routing tree's controller: Ember's router decides where the app is, and this keeps the tree of pages in step,
+// both ways.
+//
+// - Router → tree. Each finished transition (`routeDidChange`) is reconciled into the tree, level by level: in each
+//   stack, the top entry with the same routes and params is kept, one below is popped back to, and otherwise a page is
+//   pushed (or put in place of the top one when the router replaced the URL). Tabs select the destination's tab.
+//   Reconciling is idempotent: reconciling the same destination twice changes nothing.
+// - Tree → router. A page that leaves natively (Android's back, iOS's swipe, a modal swiped down, a tab tapped) changes
+//   the tree first; the router then follows, to the newly focused page with the models that page already has, so its
+//   `model()` doesn't run again.
+// - On the web, each history entry's state holds the tree's snapshot. Back and forward restore it (by keys: pages kept
+//   stay, pages missing come back as placeholders) and the router follows. A reload restores the snapshot the same way,
+//   and renders only the focused page; the others fill in when revealed.
+//
+// The Ember API all this needs is in ember-api.ts.
+
+import type ApplicationInstance from '@ember/application/instance';
+import { renderSettled } from '@ember/renderer';
+import type RouterService from '@ember/routing/router-service';
+import type Transition from '@ember/routing/transition';
+
+import RouteError from '../../components/RouteError.gts';
+import EntryPage from '../../components/routing/EntryPage.gts';
+import type { NativeDocument, NativeElement, NativeNode } from '../dom.ts';
+import type { FrameHost } from '../navigator.ts';
+import { type NativeRoot, renderNative } from '../render.ts';
+import {
+  chainOf,
+  controllerOf,
+  explainOutletError,
+  isSubstate,
+  type Level,
+  lookupTemplate,
+  presentationOf,
+  queryOf,
+  templateNameOf,
+  type TreeLocation,
+  type UrlMethod,
+} from './ember-api.ts';
+import { type HistoryPort, isTreeState, type TreeHistoryState } from './history.ts';
+import {
+  activeStack,
+  backTarget,
+  diffStack,
+  entriesIn,
+  entryFromSnap,
+  focusedLeaf,
+  focusedPath,
+  type Nav,
+  type NavSnap,
+  planStack,
+  popTo,
+  push,
+  replaceTop,
+  snapshot,
+  StackNav,
+  TabsNav,
+  TreeEntry,
+} from './tree.ts';
+
+interface Context {
+  method: UrlMethod;
+  query: Record<string, unknown>;
+  url: string;
+  animated: boolean;
+  /** Written to history with replaceState: the first screen, or a back or forward the browser already made. */
+  replaceHistory: boolean;
+}
+
+interface Pending {
+  chain: Level[];
+  context: Context;
+}
+
+interface NavigatedData {
+  isBackNavigation?: boolean;
+}
+
+interface TabsBinding {
+  element: NativeElement;
+  hosts: FrameHost[];
+}
+
+const controllers = new WeakMap<NativeDocument, NavigationController>();
+
+/** What a page gets as `@nav`: its own place in the tree. */
+export class EntryNavigation {
+  constructor(
+    readonly controller: NavigationController,
+    readonly entry: TreeEntry,
+  ) {}
+
+  get key(): string {
+    return this.entry.key;
+  }
+
+  /** Whether a back from this page has somewhere to go. */
+  get canGoBack(): boolean {
+    return this.controller.stackToPop(this.entry) !== undefined;
+  }
+
+  /** Leaves this page, as the system's back would; at the root of its stack, leaves the stack's page. */
+  back = (): void => {
+    this.controller.backFrom(this.entry);
+  };
+}
+
+export interface NavigationControllerOptions {
+  instance: ApplicationInstance;
+  router: RouterService;
+  location: TreeLocation;
+  document: NativeDocument;
+  /** Where the root stack's pages go: the app's Frame. */
+  host: FrameHost;
+  /** The browser's history, on the web. None on a phone. */
+  history?: HistoryPort;
+}
+
+export class NavigationController {
+  readonly root = new StackNav();
+  /** Errors a reconcile ran into, also logged: an error in a router event would end the app. */
+  readonly errors: string[] = [];
+  /** Every page rendered, by entry key, for tests that count renders. */
+  renders = 0;
+
+  readonly instance: ApplicationInstance;
+  readonly router: RouterService;
+  readonly location: TreeLocation;
+  readonly document: NativeDocument;
+  readonly history: HistoryPort | undefined;
+
+  readonly #hosts = new WeakMap<StackNav, FrameHost>();
+  readonly #pages = new Map<TreeEntry, NativeRoot>();
+  readonly #entryOf = new WeakMap<NativeElement, TreeEntry>();
+  readonly #navs = new WeakMap<TreeEntry, EntryNavigation>();
+  readonly #pending = new Map<TreeEntry, Pending>();
+  readonly #tabs = new WeakMap<TabsNav, TabsBinding>();
+  #animate = true;
+  /** Set while a transition the browser's back or forward started runs: its history entry is already there. */
+  #fromPop = false;
+  #first = true;
+  #work: Promise<unknown> = Promise.resolve();
+  #stopPop: (() => void) | undefined;
+
+  constructor(options: NavigationControllerOptions) {
+    this.instance = options.instance;
+    this.router = options.router;
+    this.location = options.location;
+    this.document = options.document;
+    this.history = options.history;
+    this.#hosts.set(this.root, options.host);
+    controllers.set(this.document, this);
+    this.#stopPop = this.history?.onPop(this.#onPop);
+  }
+
+  static for(document: NativeDocument): NavigationController {
+    const controller = controllers.get(document);
+    if (!controller) {
+      throw new Error(
+        '[ember-nativescript] <Stack> and <Tabs> render inside a route template of an app started with the routing ' +
+          'tree (createNativeTreeApplication, createWebTreeApplication or startTreeApplication).',
+      );
+    }
+    return controller;
+  }
+
+  // Router → tree ---------------------------------------------------------------------------------------------------
+
+  onRouteWillChange = (transition: Transition): void => {
+    if (!transition.isIntermediate) this.location.lastMethod = undefined;
+  };
+
+  onRouteDidChange = (transition: Transition): void => {
+    // A handled error (an error substate) sends routeDidChange for the transition rolled back: nothing moved.
+    if (transition.isIntermediate || transition.isAborted || !transition.to) return;
+    this.reconcile(transition.to as Parameters<typeof chainOf>[0]);
+  };
+
+  /** Shows the router's destination: the chain of routes `to` ends. */
+  reconcile(to: Parameters<typeof chainOf>[0] | null | undefined): void {
+    if (!to) return;
+    if (isSubstate(to.name)) return;
+    try {
+      const chain = chainOf(to, this.instance);
+      const context: Context = {
+        method: this.location.lastMethod ?? 'push',
+        query: queryOf(to),
+        url: this.router.currentURL ?? '/',
+        animated: this.#animate && !this.#first,
+        replaceHistory: this.#first || this.#fromPop,
+      };
+      this.#first = false;
+      this.#reconcileStack(this.root, chain, context);
+      this.#commit(context);
+    } catch (error) {
+      this.#fail(error);
+    }
+  }
+
+  #reconcileStack(stack: StackNav, chain: Level[], context: Context): void {
+    const { span, rest } = this.#span(chain);
+    const plan = planStack(stack, span, context.method);
+    let entry: TreeEntry;
+    if (plan.kind === 'keep') {
+      entry = stack.top!;
+    } else if (plan.kind === 'popTo') {
+      this.#pop(stack, plan.index, context.animated);
+      entry = stack.top!;
+    } else {
+      entry = new TreeEntry({
+        levels: span,
+        url: context.url,
+        query: context.query,
+        modal: presentationOf(this.instance, span.at(-1)!.name) === 'modal',
+      });
+      if (plan.kind === 'replace') this.#replace(stack, entry, context.animated);
+      else this.#push(stack, entry, context.animated);
+    }
+    this.#fill(entry, span, context);
+    if (rest.length) this.#into(entry, rest, context);
+  }
+
+  // The routes of the chain one entry shows: up to the first with a template (a page, or a layout whose page holds the
+  // next navigator). Routes without one are transparent: their children belong to the navigator above.
+  #span(chain: Level[]): { span: Level[]; rest: Level[] } {
+    for (let index = 0; index < chain.length; index++) {
+      if (index === chain.length - 1 || lookupTemplate(this.instance, chain[index]!.name)) {
+        return { span: chain.slice(0, index + 1), rest: chain.slice(index + 1) };
+      }
+    }
+    throw new Error('[ember-nativescript] An empty chain of routes.');
+  }
+
+  #fill(entry: TreeEntry, span: Level[], context: Context): void {
+    entry.levels = span.map((level) => ({ ...level }));
+    entry.url = context.url;
+    entry.query = context.query;
+    if (entry.status !== 'ready') entry.status = 'ready';
+  }
+
+  // The rest of the chain goes in the entry's navigator; until its page renders one (a placeholder filling in), it
+  // waits on the entry.
+  #into(entry: TreeEntry, rest: Level[], context: Context): void {
+    const nav = entry.child;
+    if (!nav) {
+      this.#pending.set(entry, { chain: rest, context });
+      return;
+    }
+    if (nav.kind === 'stack') {
+      this.#reconcileStack(nav, rest, context);
+      return;
+    }
+    const branch = nav.branch(rest[0]!.name);
+    this.#select(nav, branch.tab!.route);
+    this.#reconcileStack(branch, rest, { ...context, animated: context.animated && branch.entries.length > 0 });
+  }
+
+  // After a reconcile: once pages rendered (a placeholder's layout renders its navigator then), the entries that wait
+  // get their routes, the layouts that rendered none say so, and the history entry is written.
+  #commit(context: Context): void {
+    this.#work = this.#work.then(() => this.#settle(context)).catch((error: unknown) => this.#fail(error));
+  }
+
+  async #settle(context: Context): Promise<void> {
+    // Each round renders what the last one filled in: a layout's navigator appears, and its routes go in it, which may
+    // fill in a layout deeper down. An entry still waiting after a whole render never got a navigator.
+    for (let round = 0; this.#pending.size > 0 || round === 0; round++) {
+      const waiting = new Set(this.#pending.keys());
+      await renderSettled();
+      await Promise.resolve();
+      this.#flush();
+      for (const entry of waiting) {
+        if (!this.#pending.has(entry)) continue;
+        this.#pending.delete(entry);
+        const template = templateNameOf(this.instance, entry.route);
+        this.#fail(
+          new Error(
+            `[ember-nativescript] The route '${entry.route}' has child routes, so templates/${template}.gts must ` +
+              `render <Stack /> or <Tabs /> where they go.`,
+          ),
+        );
+      }
+    }
+    this.#writeHistory(context);
+  }
+
+  #flush(): void {
+    for (const [entry, pending] of [...this.#pending]) {
+      if (!entry.child) continue;
+      this.#pending.delete(entry);
+      this.#into(entry, pending.chain, pending.context);
+    }
+  }
+
+  // Pages ----------------------------------------------------------------------------------------------------------
+
+  #host(stack: StackNav): FrameHost {
+    const host = this.#hosts.get(stack);
+    if (!host) throw new Error('[ember-nativescript] A stack with no frame to show its pages in.');
+    return host;
+  }
+
+  #render(entry: TreeEntry): NativeRoot {
+    const route = entry.route;
+    const template = lookupTemplate(this.instance, route);
+    const templateName = templateNameOf(this.instance, route);
+    let message: string | undefined;
+    if (!template) {
+      message = `[ember-nativescript] The route '${route}' has no template to show: add templates/${templateName}.gts.`;
+      console.error(message);
+    }
+    const element = this.document.createElement('page');
+    this.#entryOf.set(element, entry);
+    let root: NativeRoot;
+    try {
+      root = renderNative(EntryPage, {
+        document: this.document,
+        into: element,
+        owner: this.instance,
+        args: {
+          entry,
+          page: template ?? RouteError,
+          message,
+          controller: controllerOf(this.instance, route),
+          nav: this.navFor(entry),
+          loading: lookupTemplate(this.instance, 'loading'),
+        },
+      });
+    } catch (error) {
+      throw explainOutletError(error, templateName);
+    }
+    this.renders++;
+    this.#pages.set(entry, root);
+    if (!entry.modal) {
+      element.addEventListener('navigatedFrom', (data: unknown) => {
+        if ((data as NavigatedData).isBackNavigation) this.#leftNatively(entry);
+      });
+    }
+    return root;
+  }
+
+  navFor(entry: TreeEntry): EntryNavigation {
+    let nav = this.#navs.get(entry);
+    if (!nav) this.#navs.set(entry, (nav = new EntryNavigation(this, entry)));
+    return nav;
+  }
+
+  /** The page an entry rendered into, for tests. */
+  pageOf(entry: TreeEntry): NativeRoot | undefined {
+    return this.#pages.get(entry);
+  }
+
+  #push(stack: StackNav, entry: TreeEntry, animated: boolean, clearHistory = false): void {
+    push(stack, entry);
+    let root: NativeRoot;
+    try {
+      root = this.#render(entry);
+    } catch (error) {
+      popTo(stack, stack.entries.length - 2);
+      throw error;
+    }
+    const host = this.#host(stack);
+    if (entry.modal) {
+      host.showModal(root.view, {
+        fullscreen: true,
+        animated,
+        stretched: false,
+        onClose: () => this.#leftNatively(entry),
+      });
+    } else {
+      host.show(root.view, {
+        animated: animated && stack.entries.length > 1,
+        clearHistory,
+        backstackVisible: true,
+      });
+    }
+  }
+
+  #replace(stack: StackNav, entry: TreeEntry, animated: boolean): void {
+    const old = replaceTop(stack, entry);
+    const root = this.#render(entry);
+    const host = this.#host(stack);
+    const options = { animated, clearHistory: false, backstackVisible: true };
+    if (old?.modal) host.closeModal(this.#pages.get(old)!.view, undefined);
+    if (entry.modal) {
+      host.showModal(root.view, {
+        fullscreen: true,
+        animated,
+        stretched: false,
+        onClose: () => this.#leftNatively(entry),
+      });
+    } else if (old && !old.modal && host.replace) {
+      host.replace(root.view, options);
+    } else {
+      // A host that can't replace (an old one) shows the page over the old one, which stays in its back stack.
+      host.show(root.view, options);
+    }
+    if (old) this.#release(old);
+  }
+
+  // Takes the entries above `index` off a stack: modals close, pages go back at once.
+  #pop(stack: StackNav, index: number, animated: boolean): void {
+    const removed = popTo(stack, index);
+    const host = this.#host(stack);
+    for (const entry of removed) {
+      if (entry.modal) host.closeModal(this.#pages.get(entry)!.view, undefined);
+    }
+    const pages = removed.filter((entry) => !entry.modal);
+    const top = stack.top;
+    if (pages.length === 1) host.back();
+    else if (pages.length > 1 && top) {
+      if (host.backTo) host.backTo(this.#pages.get(top)!.view, { animated });
+      else for (let count = 0; count < pages.length; count++) host.back();
+    }
+    for (const entry of removed) this.#release(entry);
+  }
+
+  #release(entry: TreeEntry): void {
+    for (const inner of entriesIn(entry.child)) this.#destroyPage(inner);
+    this.#destroyPage(entry);
+  }
+
+  #destroyPage(entry: TreeEntry): void {
+    this.#pending.delete(entry);
+    const root = this.#pages.get(entry);
+    this.#pages.delete(entry);
+    root?.destroy();
+  }
+
+  // Navigators -----------------------------------------------------------------------------------------------------
+
+  /** A `<Stack />` rendered in an entry's page: the entry's routes below go in it. */
+  attachStack(element: NativeElement): () => void {
+    const { entry, page } = this.#owning(element);
+    const host = this.#frameHost(element);
+    const stack = new StackNav(entry);
+    this.#hosts.set(stack, host);
+    return this.#attach(entry, page, stack);
+  }
+
+  /** A `<Tabs />` rendered in an entry's page, with a frame per tab, in the order of `routes`. */
+  attachTabs(element: NativeElement, routes: string[]): () => void {
+    const { entry, page } = this.#owning(element);
+    const frames = element.childNodes
+      .filter((node): node is NativeElement => (node as NativeElement).localName === 'tabViewItem')
+      .map((item) => item.childNodes.find((node) => (node as NativeElement).localName === 'frame') as NativeElement);
+    if (frames.length !== routes.length || frames.some((frame) => !frame)) {
+      throw new Error('[ember-nativescript] <Tabs> needs a <tabViewItem> with a <frame> for each tab.');
+    }
+    const tabs = new TabsNav(entry, routes);
+    const hosts = frames.map((frame) => this.#frameHost(frame));
+    routes.forEach((route, index) => this.#hosts.set(tabs.branch(route), hosts[index]!));
+    this.#tabs.set(tabs, { element, hosts });
+    const onSelected = (data: unknown): void => {
+      const index = (data as { newIndex?: number }).newIndex;
+      const route = index === undefined ? undefined : routes[index];
+      if (route !== undefined && route !== tabs.active) this.#tabTapped(tabs, route);
+    };
+    element.addEventListener('selectedIndexChanged', onSelected);
+    const detach = this.#attach(entry, page, tabs);
+    return () => {
+      element.removeEventListener('selectedIndexChanged', onSelected);
+      detach();
+    };
+  }
+
+  #attach(entry: TreeEntry, page: NativeElement, nav: Nav): () => void {
+    if (entry.child) throw new Error(`[ember-nativescript] The page of '${entry.route}' renders two navigators.`);
+    entry.child = nav;
+    // The page's content is a navigator: its own pages have action bars, so the outer one hides, as React Navigation's
+    // headerShown: false.
+    page.setAttribute('actionBarHidden', 'true');
+    // Pages are rendered once this render is done, not inside it.
+    queueMicrotask(() => {
+      if (entry.child !== nav) return;
+      if (entry.seed) {
+        const seed = entry.seed;
+        entry.seed = undefined;
+        this.#restore(nav, seed);
+      }
+      this.#flush();
+    });
+    return () => {
+      if (entry.child !== nav) return;
+      for (const inner of entriesIn(nav)) this.#destroyPage(inner);
+      entry.child = undefined;
+    };
+  }
+
+  #owning(element: NativeElement): { entry: TreeEntry; page: NativeElement } {
+    for (let node: NativeNode | null = element; node; node = node.parentNode) {
+      const entry = this.#entryOf.get(node as NativeElement);
+      if (entry) return { entry, page: node as NativeElement };
+    }
+    throw new Error(
+      `[ember-nativescript] <${element.localName}> of <Stack> or <Tabs> isn't in a route's page: render it in a route template.`,
+    );
+  }
+
+  #frameHost(element: NativeElement): FrameHost {
+    const host = element.view === undefined ? undefined : element.ownerDocument.adapter.frameHost?.(element.view);
+    if (!host) throw new Error(`[ember-nativescript] <${element.localName}> isn't a frame, so it can't show pages.`);
+    return host as FrameHost;
+  }
+
+  #select(tabs: TabsNav, route: string): void {
+    if (tabs.active === route) return;
+    tabs.active = route;
+    const binding = this.#tabs.get(tabs);
+    binding?.element.setProperty('selectedIndex', tabs.tabs.indexOf(route));
+  }
+
+  // A tab tapped: the router goes to where that tab was (its focused page, with its models), or to the tab's route.
+  #tabTapped(tabs: TabsNav, route: string): void {
+    const branch = tabs.branch(route);
+    const previous = tabs.active;
+    this.#select(tabs, route);
+    const transition = branch.top ? this.#follow() : this.router.transitionTo(route);
+    // A guard that stops the tab: back to the tab the router is on.
+    void Promise.resolve(transition)
+      .catch(() => undefined)
+      .then(() => {
+        const stopped = branch.entries.length === 0 || focusedLeaf(this.root)?.url !== this.router.currentURL;
+        if (tabs.active === route && stopped) this.#select(tabs, previous);
+      });
+  }
+
+  // Tree → router ----------------------------------------------------------------------------------------------------
+
+  /** The stack a back from this entry pops: its own, or, at its root, the nearest one around it with more. */
+  stackToPop(entry: TreeEntry): StackNav | undefined {
+    let stack = entry.parent;
+    while (stack) {
+      if (stack.entries.length > 1) return stack;
+      const owner = stack.owner ?? stack.tab?.tabs.owner;
+      stack = owner?.parent;
+    }
+    return undefined;
+  }
+
+  /** The system's back: the innermost focused stack with somewhere to go back to. */
+  back(): boolean {
+    const stack = backTarget(this.root);
+    if (!stack) return false;
+    if (this.history) {
+      this.history.back();
+      return true;
+    }
+    this.#pop(stack, stack.entries.length - 2, true);
+    this.#follow();
+    return true;
+  }
+
+  /** `@nav.back()` of a page. */
+  backFrom(entry: TreeEntry): boolean {
+    const stack = this.stackToPop(entry);
+    if (!stack) return false;
+    if (this.history && stack === backTarget(this.root)) {
+      this.history.back();
+      return true;
+    }
+    this.#pop(stack, stack.entries.length - 2, true);
+    this.#follow();
+    return true;
+  }
+
+  // A page left on its own: the Frame went back (Android's back, iOS's swipe) or a modal was swiped away.
+  #leftNatively(entry: TreeEntry): void {
+    const stack = entry.parent;
+    if (!stack) return; // Already off the tree: the tree took it off.
+    const index = stack.entries.indexOf(entry);
+    const removed = popTo(stack, index - 1);
+    for (const each of removed) {
+      // Modals over a page that went back close with it.
+      if (each !== entry && each.modal) this.#host(stack).closeModal(this.#pages.get(each)!.view, undefined);
+      this.#release(each);
+    }
+    this.#follow();
+  }
+
+  /**
+   * Takes the router to the focused page: with the models its routes have, so their `model()` doesn't run again; by
+   * URL when one of them is a placeholder, whose models aren't loaded.
+   */
+  #follow(): Promise<unknown> {
+    const path = focusedPath(this.root);
+    const leaf = path.at(-1);
+    if (!leaf) return Promise.resolve();
+    const levels = path.flatMap((entry) => entry.levels);
+    const dynamic = levels.filter((level) => level.paramNames?.length);
+    const byModels =
+      path.every((entry) => entry.status === 'ready') &&
+      dynamic.every((level) => level.model !== undefined && level.model !== null);
+    const transition = byModels
+      ? this.router.transitionTo(leaf.route, ...(dynamic.map((level) => level.model) as never[]), {
+          queryParams: leaf.query,
+        })
+      : this.router.transitionTo(leaf.url);
+    const done = Promise.resolve(transition).catch(() => undefined);
+    this.#work = this.#work.then(() => done);
+    return done;
+  }
+
+  // History ----------------------------------------------------------------------------------------------------------
+
+  #writeHistory(context: Context): void {
+    const history = this.history;
+    const leaf = focusedLeaf(this.root);
+    if (!history || !leaf) return;
+    const state: TreeHistoryState = { app: 'ember-nativescript', key: leaf.key, tree: snapshot(this.root) };
+    const url = context.url;
+    const current = history.state;
+    const same = isTreeState(current) && current.key === leaf.key && history.url === url;
+    if (context.replaceHistory || context.method === 'replace' || same) history.replace(state, url);
+    else history.push(state, url);
+  }
+
+  // The browser's back or forward: the tree goes to the entry's snapshot, then the router follows.
+  #onPop = (state: unknown): void => {
+    const url = this.history!.url;
+    if (isTreeState(state)) {
+      try {
+        this.#restore(this.root, state.tree);
+      } catch (error) {
+        this.#fail(error);
+      }
+    }
+    this.#fromPop = true;
+    const leaf = focusedLeaf(this.root);
+    const follow = leaf && leaf.url === url ? this.#follow() : this.#transition(url);
+    this.#work = this.#work
+      .then(() => follow)
+      .then(() => {
+        this.#fromPop = false;
+        // The router was already there (no transition): show the focused placeholder from where the router is.
+        if (focusedLeaf(this.root)?.status === 'placeholder') this.reconcile(this.router.currentRoute);
+      });
+  };
+
+  #transition(url: string): Promise<unknown> {
+    return Promise.resolve(this.router.transitionTo(url)).catch(() => undefined);
+  }
+
+  /** Brings the root stack to a snapshot from history (a reload). */
+  restore(snap: NavSnap): void {
+    if (snap.kind !== 'stack') throw new Error("[ember-nativescript] A history state whose root isn't a stack.");
+    this.#restore(this.root, snap);
+  }
+
+  /** The frame a stack shows its pages in. */
+  hostOf(stack: StackNav): FrameHost {
+    return this.#host(stack);
+  }
+
+  /** The tabView a `<Tabs>` rendered, for tests that tap a tab. */
+  tabViewOf(tabs: TabsNav): NativeElement | undefined {
+    return this.#tabs.get(tabs)?.element;
+  }
+
+  /** Brings the tree to a snapshot: entries with the same keys stay, others go, missing ones come as placeholders. */
+  #restore(nav: Nav, snap: NavSnap): void {
+    if (nav.kind === 'tabs' && snap.kind === 'tabs') {
+      if (nav.tabs.includes(snap.active)) this.#select(nav, snap.active);
+      for (const [route, branchSnap] of Object.entries(snap.branches)) {
+        const branch = nav.branches.get(route);
+        if (branch) this.#restore(branch, branchSnap);
+      }
+      return;
+    }
+    if (nav.kind !== 'stack' || snap.kind !== 'stack') return;
+    const { keep, add } = diffStack(nav, snap);
+    const clear = keep === 0 && nav.entries.length > 0;
+    if (clear) {
+      for (const entry of popTo(nav, -1)) {
+        if (entry.modal) this.#host(nav).closeModal(this.#pages.get(entry)!.view, undefined);
+        this.#release(entry);
+      }
+    } else if (keep < nav.entries.length) {
+      this.#pop(nav, keep - 1, keep === nav.entries.length - 1);
+    }
+    for (let index = 0; index < keep; index++) {
+      const entry = nav.entries[index]!;
+      const child = snap.entries[index]!.child;
+      if (!child) continue;
+      if (entry.child) this.#restore(entry.child, child);
+      else entry.seed = child;
+    }
+    add.forEach((entrySnap, index) => {
+      this.#push(nav, entryFromSnap(entrySnap), false, clear && index === 0);
+    });
+  }
+
+  // Lifecycle --------------------------------------------------------------------------------------------------------
+
+  /** Whether the next pages slide in: off while a link from outside opens its pages under it. */
+  set animate(value: boolean) {
+    this.#animate = value;
+  }
+
+  /** Resolves once the router followed the tree and every page rendered. */
+  async settled(): Promise<void> {
+    let work: Promise<unknown>;
+    do {
+      work = this.#work;
+      await work;
+      await renderSettled();
+    } while (work !== this.#work);
+  }
+
+  /** The stack whose top a reload or a link shows first, for tests: the focused one. */
+  get focusedStack(): StackNav {
+    let stack = this.root;
+    for (let next = activeStack(stack.top?.child); next; next = activeStack(next.top?.child)) stack = next;
+    return stack;
+  }
+
+  #fail(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.errors.push(message);
+    console.error(message);
+  }
+
+  destroy(): void {
+    this.#stopPop?.();
+    for (const entry of entriesIn(this.root)) this.#destroyPage(entry);
+    controllers.delete(this.document);
+  }
+}

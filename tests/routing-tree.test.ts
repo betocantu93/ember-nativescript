@@ -1,0 +1,375 @@
+// The routing tree on a phone (no history), through the real router: tests/routing-fixtures.gts boots as an Ember
+// Application, and pages render into fake views and Frames.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { FakeFrame, FakeView } from '../src/fake-adapter.ts';
+import { startTreeApplication, type TreeTestApp } from '../src/routing/testing.ts';
+import { focusedPath, type StackNav, type TabsNav, type TreeEntry } from '../src/routing/tree.ts';
+import { modules, store } from './routing-fixtures.gts';
+
+let app: TreeTestApp | undefined;
+afterEach(() => {
+  app?.destroy();
+  app = undefined;
+  vi.restoreAllMocks();
+});
+
+const start = async (options: Parameters<typeof startTreeApplication>[0] = {}): Promise<TreeTestApp> =>
+  (app = await startTreeApplication({ modules, ...options }));
+
+const pageOf = (entry: TreeEntry): FakeView => app!.controller.pageOf(entry)!.view as FakeView;
+const text = (entry: TreeEntry, selector = 'title'): string | undefined =>
+  pageOf(entry).find((view) => view.props.get('id') === selector)?.text;
+const urlsOf = (stack: StackNav): string[] => stack.entries.map((entry) => entry.url);
+const childStack = (entry: TreeEntry): StackNav => entry.child as StackNav;
+
+describe('the routing tree: stacks', () => {
+  it('shows the first URL as the root page, without an animation', async () => {
+    await start();
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.urls).toEqual(['/']);
+    expect(app!.frame.stack).toHaveLength(1);
+    expect(app!.frame.shown[0]!.animated).toBe(false);
+    expect(app!.find('#title').text).toBe('Home');
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('pushes a page per destination, each with its own model (no bleed between two pages of one route)', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    await app!.visit('todos.todo', '2');
+    expect(app!.urls).toEqual(['/', '/todos/1', '/todos/2']);
+    expect(app!.frame.stack).toHaveLength(3);
+    expect(app!.frame.shown.slice(1).map((shown) => shown.animated)).toEqual([true, true]);
+    const [, first, second] = app!.controller.root.entries;
+    expect(text(first!)).toBe('todo 1');
+    expect(text(second!)).toBe('todo 2');
+    expect(first!.model).toEqual({ type: 'todo', id: '1', title: 'todo 1' });
+    expect(second!.model).toEqual({ type: 'todo', id: '2', title: 'todo 2' });
+    // Each page keeps its own @nav.
+    expect(app!.controller.navFor(first!)).not.toBe(app!.controller.navFor(second!));
+  });
+
+  it("goes back without running the revealed page's model() again", async () => {
+    await start();
+    await app!.visit('/todos/1');
+    await app!.visit('/todos/2');
+    expect(store(app!).count('todo')).toBe(2);
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/todos/1');
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(app!.find('#title').text).toBe('todo 1');
+    expect(store(app!).count('todo')).toBe(2);
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.find('#title').text).toBe('Home');
+    // At the root: nothing to go back to (Android leaves the app).
+    await app!.back();
+    expect(app!.urls).toEqual(['/']);
+  });
+
+  it('releases the pages that leave', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    const entry = app!.entry;
+    expect(app!.controller.pageOf(entry)).toBeDefined();
+    await app!.back();
+    expect(app!.controller.pageOf(entry)).toBeUndefined();
+    expect(entry.parent).toBeUndefined();
+  });
+
+  it("goes back with a page's own @nav.back()", async () => {
+    await start();
+    await app!.visit('/todos/1');
+    await app!.tap('#back');
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.frame.stack).toHaveLength(1);
+  });
+
+  it('pops back to a page lower in the stack when the router goes to it', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    await app!.visit('/todos/2');
+    await app!.visit('/todos/3');
+    await app!.visit('/todos/1');
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(app!.frame.stack).toHaveLength(2);
+    expect(app!.find('#title').text).toBe('todo 1');
+  });
+
+  it('replaces the top page on replaceWith', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    const replaced = app!.entry;
+    await app!.replaceWith('/todos/2');
+    expect(app!.urls).toEqual(['/', '/todos/2']);
+    expect(app!.frame.stack).toHaveLength(2);
+    expect(app!.find('#title').text).toBe('todo 2');
+    expect(app!.controller.pageOf(replaced)).toBeUndefined();
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+  });
+
+  it('keeps query params per page, and a change of only the query stays on the page', async () => {
+    await start();
+    await app!.visit('/todos/1?tab=notes');
+    await app!.visit('/todos/2?tab=files');
+    expect(app!.find('#tab').text).toBe('files');
+    const [, first] = app!.controller.root.entries;
+    expect(first!.query).toEqual({ tab: 'notes' });
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/todos/1?tab=notes');
+    expect(app!.find('#tab').text).toBe('notes');
+
+    await app!.visit('/search?q=bikes');
+    await app!.visit('/search?q=trails');
+    expect(app!.urls).toEqual(['/', '/todos/1?tab=notes', '/search?q=trails']);
+    expect(app!.find('#q').text).toBe('trails');
+  });
+
+  it('follows a redirect in beforeModel, without a page for the route that redirected', async () => {
+    await start();
+    await app!.visit('/guarded');
+    expect(app!.router.currentURL).toBe('/todos');
+    expect(app!.urls).toEqual(['/', '/todos']);
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('changes nothing for an aborted transition', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    await app!.visit('/blocked');
+    expect(app!.router.currentURL).toBe('/todos/1');
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(app!.frame.stack).toHaveLength(2);
+  });
+
+  it('stays on the page when a transition fails (an error substate), without a page for the failed route', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await start();
+    await app!.visit('/todos/1');
+    await app!.visit('/failing');
+    expect(app!.router.currentURL).toBe('/todos/1');
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('opens a link from outside on the pages its shorter URLs name, without animations', async () => {
+    await start({ url: '/todos/7/edit' });
+    expect(app!.urls).toEqual(['/', '/todos', '/todos/7', '/todos/7/edit']);
+    expect(app!.find('#title').text).toBe('Edit todo 7');
+    expect(app!.frame.shown.every((shown) => !shown.animated)).toBe(true);
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/todos/7');
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/todos');
+  });
+
+  it('opens a link alone with home: null', async () => {
+    await start({ url: '/todos/7/edit', home: null });
+    expect(app!.urls).toEqual(['/todos/7/edit']);
+  });
+
+  it('shows a modal route as a modal over the stack, and a dismiss takes the router back', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    await app!.visit('/compose');
+    expect(app!.frame.modals).toHaveLength(1);
+    expect(app!.frame.stack).toHaveLength(2);
+    expect(app!.find('#title').text).toBe('Compose');
+
+    await app!.back(); // A swipe down.
+    expect(app!.frame.modals).toHaveLength(0);
+    expect(app!.router.currentURL).toBe('/todos/1');
+
+    await app!.visit('/compose');
+    await app!.visit('/');
+    expect(app!.frame.modals).toHaveLength(0);
+    expect(app!.urls).toEqual(['/']);
+  });
+
+  it('says which layout forgot its <Stack />', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await start();
+    await app!.visit('/broken/child');
+    expect(app!.controller.errors.join('\n')).toContain(
+      "The route 'broken' has child routes, so templates/broken.gts must render <Stack /> or <Tabs /> where they go.",
+    );
+    expect(error).toHaveBeenCalled();
+  });
+});
+
+describe('the routing tree: nested stacks', () => {
+  it('opens a deep link three levels down: a layout with its own stack', async () => {
+    await start({ url: '/projects/3/tasks/5' });
+    expect(app!.path).toEqual(['projects.project', 'projects.project.task']);
+    expect(urlsOf(app!.controller.root)).toEqual(['/', '/projects', '/projects/3/tasks/5']);
+    const project = app!.controller.root.top!;
+    expect(urlsOf(childStack(project))).toEqual(['/projects/3', '/projects/3/tasks/5']);
+    expect(app!.find('#title').text).toBe('task 5');
+    // The layout's page holds a navigator: its action bar hides, as headerShown: false.
+    expect(pageOf(project).props.get('actionBarHidden')).toBe('true');
+    expect(pageOf(app!.entry).props.get('actionBarHidden')).toBeUndefined();
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('goes back through every level: the inner stack first, then the page that holds it', async () => {
+    await start({ url: '/projects/3/tasks/5' });
+    const inner = childStack(app!.controller.root.top!);
+    const innerFrame = app!.controller.hostOf(inner) as FakeFrame;
+    expect(innerFrame).not.toBe(app!.frame);
+    expect(innerFrame.stack).toHaveLength(2);
+    const fetches = { ...store(app!).fetches };
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/projects/3');
+    expect(urlsOf(inner)).toEqual(['/projects/3']);
+    expect(innerFrame.stack).toHaveLength(1);
+    expect(app!.find('#title').text).toBe('Project 3');
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/projects');
+    expect(urlsOf(app!.controller.root)).toEqual(['/', '/projects']);
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+    expect(store(app!).fetches).toEqual(fetches);
+  });
+
+  it('keeps a nested stack for each instance of one layout (project 3, then project 4)', async () => {
+    await start({ url: '/projects/3/tasks/5' });
+    await app!.visit('/projects/4');
+    await app!.visit('/projects/4/tasks/6');
+    const [, , three, four] = app!.controller.root.entries;
+    expect(three!.params).toEqual({ project_id: '3' });
+    expect(four!.params).toEqual({ project_id: '4' });
+    expect(urlsOf(childStack(three!))).toEqual(['/projects/3', '/projects/3/tasks/5']);
+    expect(urlsOf(childStack(four!))).toEqual(['/projects/4', '/projects/4/tasks/6']);
+    expect(app!.controller.hostOf(childStack(three!))).not.toBe(app!.controller.hostOf(childStack(four!)));
+    const fetches = { ...store(app!).fetches };
+
+    await app!.back();
+    await app!.back();
+    // Project 4's stack is gone with its page; project 3's is as it was.
+    expect(app!.router.currentURL).toBe('/projects/3/tasks/5');
+    expect(app!.path).toEqual(['projects.project', 'projects.project.task']);
+    expect(app!.find('#title').text).toBe('task 5');
+    expect(app!.controller.pageOf(four!)).toBeUndefined();
+    expect(store(app!).fetches).toEqual(fetches);
+  });
+
+  it('pushes into the focused layout when the router goes to another of its children', async () => {
+    await start({ url: '/projects/3' });
+    await app!.visit('/projects/3/tasks/1');
+    await app!.visit('/projects/3/tasks/2');
+    const project = app!.controller.root.top!;
+    expect(urlsOf(app!.controller.root)).toEqual(['/', '/projects', '/projects/3/tasks/2']);
+    expect(urlsOf(childStack(project))).toEqual(['/projects/3', '/projects/3/tasks/1', '/projects/3/tasks/2']);
+    await app!.tap('#title');
+    await app!.back();
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/projects/3');
+    await app!.tap('#back');
+    expect(app!.router.currentURL).toBe('/projects');
+  });
+
+  it('replaces in the innermost stack on replaceWith', async () => {
+    await start({ url: '/projects/3/tasks/5' });
+    await app!.replaceWith('/projects/3/tasks/6');
+    const project = app!.controller.root.top!;
+    expect(urlsOf(childStack(project))).toEqual(['/projects/3', '/projects/3/tasks/6']);
+    expect((app!.controller.hostOf(childStack(project)) as FakeFrame).stack).toHaveLength(2);
+  });
+});
+
+describe('the routing tree: tabs', () => {
+  const tabsOf = (): TabsNav => app!.controller.root.top!.child as TabsNav;
+
+  it('shows the tab of the destination, each tab a stack in a frame of its own', async () => {
+    await start();
+    await app!.visit('/app');
+    expect(app!.router.currentURL).toBe('/app/feed');
+    expect(app!.path).toEqual(['app', 'app.feed.index']);
+    const tabs = tabsOf();
+    expect(tabs.kind).toBe('tabs');
+    expect(tabs.active).toBe('app.feed');
+    expect(pageOf(app!.controller.root.top!).props.get('actionBarHidden')).toBe('true');
+    expect(app!.controller.hostOf(tabs.branch('app.feed'))).not.toBe(
+      app!.controller.hostOf(tabs.branch('app.settings')),
+    );
+  });
+
+  it('keeps each tab’s stack when switching tabs, and a tab tap goes back to where that tab was', async () => {
+    await start();
+    await app!.visit('/app/feed/posts/3');
+    const tabs = tabsOf();
+    expect(urlsOf(tabs.branch('app.feed'))).toEqual(['/app/feed/posts/3']);
+    await app!.visit('/app/feed');
+    expect(urlsOf(tabs.branch('app.feed'))).toEqual(['/app/feed/posts/3', '/app/feed']);
+    await app!.visit('/app/feed/posts/4');
+
+    await app!.selectTab('app.settings');
+    expect(app!.router.currentURL).toBe('/app/settings');
+    expect(tabs.active).toBe('app.settings');
+    expect(app!.find('#title').text).toBe('Settings');
+    const posts = store(app!).count('post');
+
+    await app!.selectTab('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed/posts/4');
+    expect(app!.find('#title').text).toBe('post 4');
+    expect(store(app!).count('post')).toBe(posts);
+    const tabView = app!.controller.tabViewOf(tabs)!;
+    expect(tabView.properties.get('selectedIndex')).toBe(0);
+
+    // Back pops the focused tab's stack.
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/app/feed');
+    expect(urlsOf(tabs.branch('app.settings'))).toEqual(['/app/settings']);
+  });
+
+  it('selects the tab when the router goes to another tab', async () => {
+    await start({ url: '/app/feed' });
+    await app!.visit('/app/settings');
+    const tabs = tabsOf();
+    expect(tabs.active).toBe('app.settings');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(1);
+    expect(app!.urls).toEqual(['/app/settings']);
+  });
+
+  it('nests a layout in a tab: root stack → tabs → tab stack → layout stack', async () => {
+    await start({ url: '/app/team/9' });
+    expect(app!.path).toEqual(['app', 'app.team', 'app.team.member']);
+    const tabs = tabsOf();
+    expect(tabs.active).toBe('app.team');
+    const team = tabs.branch('app.team').top!;
+    expect(urlsOf(childStack(team))).toEqual(['/app/team', '/app/team/9']);
+    expect(app!.find('#title').text).toBe('member 9');
+    expect(pageOf(team).props.get('actionBarHidden')).toBe('true');
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/app/team');
+    await app!.back();
+    // The team tab is at its root, and so are the tabs: back leaves the tabs' page.
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.controller.root.entries).toHaveLength(1);
+  });
+
+  it('opens a tab for the first time at its own route', async () => {
+    await start({ url: '/app/feed' });
+    await app!.selectTab('app.team');
+    expect(app!.router.currentURL).toBe('/app/team');
+    expect(app!.path).toEqual(['app', 'app.team', 'app.team.index']);
+  });
+
+  it('keeps the focused path in order across stacks and tabs', async () => {
+    await start({ url: '/app/team/9' });
+    expect(focusedPath(app!.controller.root).map((entry) => entry.url)).toEqual([
+      '/app/team/9',
+      '/app/team/9',
+      '/app/team/9',
+    ]);
+  });
+});
