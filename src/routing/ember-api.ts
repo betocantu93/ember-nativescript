@@ -132,6 +132,35 @@ export function lookupRoute(owner: ApplicationInstance, name: string): Route | u
   return owner.lookup(`route:${name}`) as Route | undefined;
 }
 
+/**
+ * Has the routes without dynamic segments among `levels` (an index, a tab's list) hand back the model their page kept,
+ * for the transitions that start before the returned function runs, instead of running `model()` again.
+ * `transitionTo(route, ...models)` only takes the models of dynamic segments; the router gets the others from
+ * `Route#deserialize`, which calls `model()`. Returns the function that puts each route's own `deserialize` back.
+ */
+export function keepModels(
+  owner: ApplicationInstance,
+  levels: ReadonlyArray<{ name: string; paramNames?: string[]; model?: unknown }>,
+): () => void {
+  const undo: Array<() => void> = [];
+  for (const level of levels) {
+    if (level.paramNames?.length || level.model === undefined) continue;
+    const route = lookupRoute(owner, level.name) as { deserialize?: unknown } | undefined;
+    if (!route) continue;
+    assert(typeof route.deserialize === 'function', `route:${level.name} has no deserialize() to give its model.`);
+    const own = Object.prototype.hasOwnProperty.call(route, 'deserialize') ? route.deserialize : undefined;
+    const model = level.model;
+    route.deserialize = () => model;
+    undo.push(() => {
+      if (own) route.deserialize = own;
+      else delete route.deserialize;
+    });
+  }
+  return () => {
+    for (const each of undo) each();
+  };
+}
+
 /** The name a route's template is registered under: `templateName`, or the route's name with slashes. */
 export function templateNameOf(owner: ApplicationInstance, name: string): string {
   const route = lookupRoute(owner, name);

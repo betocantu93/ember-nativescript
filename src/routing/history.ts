@@ -12,6 +12,12 @@ export interface TreeHistoryState {
   /** The focused page's key. */
   key: string;
   tree: NavSnap;
+  /**
+   * The focused page's key in the history entry before this one, when the tree pushed this one. A back whose pop
+   * shows that page goes back in history; any other back pops the tree and pushes an entry, so the browser's history
+   * never shows a page a back took off (a wizard the new card replaced, a login the page it led to replaced).
+   */
+  back?: string;
 }
 
 export function isTreeState(value: unknown): value is TreeHistoryState {
@@ -45,6 +51,30 @@ export function browserHistory(rootURL = '/'): HistoryPort {
     },
     push: (state, url) => history.pushState(state, '', root + url),
     replace: (state, url) => history.replaceState(state, '', root + url),
+    back: () => history.back(),
+    onPop(listener) {
+      const handler = (event: PopStateEvent): void => listener(event.state);
+      addEventListener('popstate', handler);
+      return () => removeEventListener('popstate', handler);
+    },
+  };
+}
+
+/**
+ * The browser's history with the app's URLs in the location's hash (`index.html#/projects/3`), for a static host that
+ * serves one file whatever the path: a reload or a shared link loads the same page, and the hash names the route.
+ */
+export function hashHistory(): HistoryPort {
+  const page = (): string => location.pathname + location.search;
+  return {
+    get state() {
+      return history.state;
+    },
+    get url() {
+      return location.hash.replace(/^#/, '') || '/';
+    },
+    push: (state, url) => history.pushState(state, '', `${page()}#${url}`),
+    replace: (state, url) => history.replaceState(state, '', `${page()}#${url}`),
     back: () => history.back(),
     onPop(listener) {
       const handler = (event: PopStateEvent): void => listener(event.state);

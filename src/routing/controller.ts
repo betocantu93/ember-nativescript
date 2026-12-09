@@ -29,6 +29,7 @@ import {
   controllerOf,
   explainOutletError,
   isSubstate,
+  keepModels,
   type Level,
   lookupTemplate,
   presentationOf,
@@ -44,6 +45,7 @@ import {
   diffStack,
   entriesIn,
   entryFromSnap,
+  focusedKeyOf,
   focusedLeaf,
   focusedPath,
   type Nav,
@@ -206,6 +208,9 @@ export class NavigationController {
     } else if (plan.kind === 'popTo') {
       this.#pop(stack, plan.index, context.animated);
       entry = stack.top!;
+      // A replace takes the focused page's place: once a pop took it off (a modal, a login closing), the pages under
+      // the one that shows now are pushed, not put in the place of another.
+      if (context.method === 'replace') context = { ...context, method: 'push' };
     } else {
       entry = new TreeEntry({
         levels: span,
@@ -251,8 +256,14 @@ export class NavigationController {
       return;
     }
     const branch = nav.branch(rest[0]!.name);
+    // A replace into another tab doesn't replace that tab's page: the focused page is in the tab that was active.
+    const method = nav.active === branch.tab!.route ? context.method : 'push';
     this.#select(nav, branch.tab!.route);
-    this.#reconcileStack(branch, rest, { ...context, animated: context.animated && branch.entries.length > 0 });
+    this.#reconcileStack(branch, rest, {
+      ...context,
+      method,
+      animated: context.animated && branch.entries.length > 0,
+    });
   }
 
   // After a reconcile: once pages rendered (a placeholder's layout renders its navigator then), the entries that wait
@@ -518,7 +529,9 @@ export class NavigationController {
     const branch = tabs.branch(route);
     const previous = tabs.active;
     this.#select(tabs, route);
-    const transition = branch.top ? this.#follow() : this.router.transitionTo(route);
+    // A tab's first page: settled() waits for it, as for a follow.
+    const transition = branch.top ? this.#follow() : this.#transition(route);
+    if (!branch.top) this.#work = this.#work.then(() => transition);
     // A guard that stops the tab: back to the tab the router is on.
     void Promise.resolve(transition)
       .catch(() => undefined)
@@ -545,12 +558,7 @@ export class NavigationController {
   back(): boolean {
     const stack = backTarget(this.root);
     if (!stack) return false;
-    if (this.history) {
-      this.history.back();
-      return true;
-    }
-    this.#pop(stack, stack.entries.length - 2, true);
-    this.#follow();
+    this.#back(stack);
     return true;
   }
 
@@ -558,13 +566,25 @@ export class NavigationController {
   backFrom(entry: TreeEntry): boolean {
     const stack = this.stackToPop(entry);
     if (!stack) return false;
-    if (this.history && stack === backTarget(this.root)) {
+    this.#back(stack);
+    return true;
+  }
+
+  // On the web, a back is the browser's when the history entry before this one shows what the pop shows: the popstate
+  // does the rest. Otherwise (the entry before is another tab, or a page a replace took off), the tree pops, and the
+  // router's transition pushes an entry.
+  #back(stack: StackNav): void {
+    if (this.history && stack === backTarget(this.root) && this.#historyShows(stack.entries.at(-2))) {
       this.history.back();
-      return true;
+      return;
     }
     this.#pop(stack, stack.entries.length - 2, true);
     this.#follow();
-    return true;
+  }
+
+  #historyShows(entry: TreeEntry | undefined): boolean {
+    const state = this.history!.state;
+    return entry !== undefined && isTreeState(state) && state.back === focusedKeyOf(entry);
   }
 
   // A page left on its own: the Frame went back (Android's back, iOS's swipe) or a modal was swiped away.
@@ -594,12 +614,22 @@ export class NavigationController {
     const byModels =
       path.every((entry) => entry.status === 'ready') &&
       dynamic.every((level) => level.model !== undefined && level.model !== null);
-    const transition = byModels
-      ? this.router.transitionTo(leaf.route, ...(dynamic.map((level) => level.model) as never[]), {
-          queryParams: leaf.query,
-        })
-      : this.router.transitionTo(leaf.url);
-    const done = Promise.resolve(transition).catch(() => undefined);
+    // The routes without dynamic segments get their kept models too: a back to a list doesn't load it again.
+    const restore = byModels ? keepModels(this.instance, levels) : undefined;
+    let transition: unknown;
+    try {
+      transition = byModels
+        ? this.router.transitionTo(leaf.route, ...(dynamic.map((level) => level.model) as never[]), {
+            queryParams: leaf.query,
+          })
+        : this.router.transitionTo(leaf.url);
+    } catch (error) {
+      restore?.();
+      throw error;
+    }
+    const done = Promise.resolve(transition)
+      .catch(() => undefined)
+      .finally(restore);
     this.#work = this.#work.then(() => done);
     return done;
   }
@@ -610,11 +640,19 @@ export class NavigationController {
     const history = this.history;
     const leaf = focusedLeaf(this.root);
     if (!history || !leaf) return;
-    const state: TreeHistoryState = { app: 'ember-nativescript', key: leaf.key, tree: snapshot(this.root) };
     const url = context.url;
-    const current = history.state;
-    const same = isTreeState(current) && current.key === leaf.key && history.url === url;
-    if (context.replaceHistory || context.method === 'replace' || same) history.replace(state, url);
+    const current = isTreeState(history.state) ? history.state : undefined;
+    const same = current?.key === leaf.key && history.url === url;
+    const replace = context.replaceHistory || context.method === 'replace' || same;
+    // A push remembers the page it left; a replace keeps what the entry it replaces remembered.
+    const back = replace ? current?.back : current?.key;
+    const state: TreeHistoryState = {
+      app: 'ember-nativescript',
+      key: leaf.key,
+      tree: snapshot(this.root),
+      ...(back ? { back } : {}),
+    };
+    if (replace) history.replace(state, url);
     else history.push(state, url);
   }
 

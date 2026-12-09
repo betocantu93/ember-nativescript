@@ -211,6 +211,28 @@ export function focusedPath(root: StackNav): TreeEntry[] {
 
 export const focusedLeaf = (root: StackNav): TreeEntry | undefined => focusedPath(root).at(-1);
 
+/**
+ * The key of the page an entry shows when it's on top: its own, or, for a layout, its navigator's focused page (from
+ * the snapshot it waits with, for a layout not rendered yet).
+ */
+export function focusedKeyOf(entry: TreeEntry): string {
+  if (entry.child) {
+    const stack = activeStack(entry.child);
+    const top = stack?.top;
+    return top ? focusedKeyOf(top) : entry.key;
+  }
+  let snap: NavSnap | undefined = entry.seed;
+  let key = entry.key;
+  while (snap) {
+    const stack: StackSnap | undefined = snap.kind === 'stack' ? snap : snap.branches[snap.active];
+    const top = stack?.entries.at(-1);
+    if (!top) break;
+    key = top.key;
+    snap = top.child;
+  }
+  return key;
+}
+
 /** The stack a navigator shows: itself, or a tabs' active branch. */
 export function activeStack(nav: Nav | undefined): StackNav | undefined {
   if (!nav) return undefined;
