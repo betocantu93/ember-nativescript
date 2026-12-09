@@ -1,7 +1,20 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["ember-source/types", "node"]
+    "types": ["ember-source/types", "node"],
+    // The routing showcase imports the package by its name: its source here, not a build.
+    "paths": {
+      "ember-nativescript": ["./src/index.ts"],
+      "ember-nativescript/routing": ["./src/routing/index.ts"],
+      "ember-nativescript/routing/web": ["./src/routing/web.ts"],
+      "ember-nativescript/routing/native": ["./src/routing/native.ts"]
+    }
   },
-  "include": ["src/**/*.ts", "types/**/*.d.ts", "components/**/*.gts", "tests/**/*.gts"]
+  "include": [
+    "src/**/*.ts",
+    "types/**/*.d.ts",
+    "components/**/*.gts",
+    "tests/**/*.gts",
+    "examples/routing-showcase/src/**/*"
+  ]
 }

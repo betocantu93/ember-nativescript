@@ -93,12 +93,14 @@
     "build:run:android": "pnpm build && pnpm --filter ember-nativescript-run build:android",
     "build:run:ios": "pnpm build && pnpm --filter ember-nativescript-run build:ios",
     "prepack": "pnpm build",
-    "docs:dev": "pnpm --filter ember-nativescript-docs dev",
-    "docs:build": "pnpm --filter ember-nativescript-docs build",
+    "docs:dev": "pnpm build:showcase && pnpm --filter ember-nativescript-docs dev",
+    "docs:build": "pnpm build:showcase && pnpm --filter ember-nativescript-docs build",
     "web:template": "vite -c web.template.config.ts",
     "web:demo": "vite -c web.demo.config.ts",
     "web:routed": "vite -c web.routed.config.ts",
-    "web:routing": "vite -c web.routing.config.ts"
+    "web:routing": "vite -c web.routing.config.ts",
+    "web:showcase": "vite -c web.showcase.config.ts",
+    "build:showcase": "vite build -c web.showcase.config.ts"
   },
   "peerDependencies": {
     "@glimmer/component": "^2.0.0",

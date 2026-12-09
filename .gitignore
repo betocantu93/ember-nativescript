@@ -7,3 +7,4 @@ demo/App_Resources/
 dist/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+docs/public/showcase/

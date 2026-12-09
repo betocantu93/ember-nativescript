@@ -1,0 +1,195 @@
+/* The page around the app: a phone, and the inspector next to it. */
+body.showcase {
+  margin: 0;
+  min-height: 100vh;
+  background: #e9e9ee;
+  font:
+    14px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: #1c1c1e;
+}
+
+.stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px;
+}
+
+.phone {
+  position: relative;
+  flex: none;
+  width: 375px;
+  height: 740px;
+  border: 10px solid #1c1c1e;
+  border-radius: 46px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+}
+
+/* The app fills the phone, not the window. */
+.phone > .ns-app,
+.phone > .ns-app.ns-app {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  width: auto;
+  transform: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.inspector {
+  flex: 1 1 320px;
+  max-width: 520px;
+  min-width: 300px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+}
+
+.inspector h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.inspector h3 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  color: #8a8a8e;
+}
+
+.inspector dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.inspector dt {
+  color: #8a8a8e;
+}
+
+.inspector dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.inspector code,
+.inspector pre {
+  font:
+    12px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+
+.inspector pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1c1c1e;
+  color: #e5e5ea;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.inspector .dim {
+  color: #8a8a8e;
+  font-size: 12px;
+}
+
+.inspector button {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 1px solid #d1d1d6;
+  border-radius: 8px;
+  background: #f9f9fb;
+  cursor: pointer;
+}
+
+.inspector button:hover {
+  background: #eef4ff;
+}
+
+.inspector .buttons,
+.inspector .presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.inspector .presets button {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.inspector .open {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  margin-top: 10px;
+}
+
+.inspector .open label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #8a8a8e;
+}
+
+.inspector .open input {
+  font:
+    13px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  padding: 6px 8px;
+  border: 1px solid #d1d1d6;
+  border-radius: 8px;
+}
+
+/* In the docs' frames: the phone smaller, the inspector under or beside it. */
+body.embed .stage {
+  padding: 10px;
+  gap: 12px;
+}
+
+body.embed .phone {
+  width: 340px;
+  height: 640px;
+  border-width: 8px;
+  border-radius: 40px;
+}
+
+body.embed .inspector {
+  min-width: 260px;
+  padding: 12px 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  body.showcase {
+    background: #111;
+    color: #e5e5ea;
+  }
+  .inspector {
+    background: #1c1c1e;
+  }
+  .inspector button,
+  .inspector .open input {
+    background: #2c2c2e;
+    color: inherit;
+    border-color: #3a3a3c;
+  }
+}
