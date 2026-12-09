@@ -11,7 +11,13 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/ember-nativescript/favicon.svg' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'ember-nativescript' }],
-    ['meta', { property: 'og:description', content: 'Ember components that render real native views on iOS and Android, through NativeScript.' }],
+    [
+      'meta',
+      {
+        property: 'og:description',
+        content: 'Ember components that render real native views on iOS and Android, through NativeScript.',
+      },
+    ],
     ['meta', { property: 'og:image', content: 'https://betocantu93.github.io/ember-nativescript/hero.webp' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
