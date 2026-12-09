@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import Home from '../components/Home.gts';
 import { NativeComment, NativeDocument, NativeElement, NativeText } from '../src/dom.ts';
+import { FakeAdapter } from '../src/fake-adapter.ts';
 import { Navigator } from '../src/navigator.ts';
 import { FakeFrame, fire, setup, type } from './helpers.ts';
 
@@ -73,5 +74,21 @@ describe('DOM usage', () => {
     const list = [...used].sort();
     console.log(`DOM members used:\n${list.join('\n')}`);
     expect(list).toContain('NativeDocument.createElement');
+  });
+});
+
+describe('replaceChildren', () => {
+  // Ember 7.6's renderComponent clears the element it renders into with it.
+  it('empties an element, then appends what it is given', () => {
+    const document = new NativeDocument(new FakeAdapter());
+    const parent = document.createElement('stackLayout');
+    parent.appendChild(document.createElement('label'));
+    parent.appendChild(document.createTextNode('x'));
+    const button = document.createElement('button');
+    parent.replaceChildren(button);
+    expect(parent.childNodes).toEqual([button]);
+    parent.replaceChildren();
+    expect(parent.firstChild).toBeNull();
+    expect(parent.lastChild).toBeNull();
   });
 });

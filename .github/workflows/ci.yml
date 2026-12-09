@@ -22,3 +22,20 @@ jobs:
       - run: pnpm test
       - run: pnpm build:ios
       - run: pnpm build:android
+  # The whole suite against other Embers: the oldest the package supports, the next one (beta) and the one after
+  # (alpha). tests/routing-ember-contract.test.ts names the Ember behavior the routing tree relies on that changed.
+  ember-versions:
+    name: ember-source ${{ matrix.ember-source }}
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.ember-source == 'alpha' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ember-source: ['7.4.0', 'beta', 'alpha']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm try:ember ${{ matrix.ember-source }} --keep

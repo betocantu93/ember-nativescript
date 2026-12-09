@@ -87,6 +87,7 @@
     "typecheck": "ember-tsc --noEmit -p tsconfig.glint.json && ember-tsc --noEmit -p run/tsconfig.json && ember-tsc --noEmit -p template/tsconfig.repo.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "try:ember": "node scripts/try-ember.mjs",
     "build:android": "pnpm build && pnpm --filter ember-nativescript-demo build:android",
     "build:ios": "pnpm build && pnpm --filter ember-nativescript-demo build:ios",
     "build:run:android": "pnpm build && pnpm --filter ember-nativescript-run build:android",

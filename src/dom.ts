@@ -105,6 +105,12 @@ abstract class NativeParent extends NativeNode {
     return node;
   }
 
+  /** Empties the node, then appends `nodes`. Ember 7.6's renderComponent clears its target with it. */
+  replaceChildren(...nodes: NativeNode[]): void {
+    while (this.lastChild) this.removeChild(this.lastChild);
+    for (const node of nodes) this.appendChild(node);
+  }
+
   protected childInserted(_node: NativeNode): void {}
   protected childRemoving(_node: NativeNode): void {}
   protected childRemoved(_node: NativeNode): void {}
