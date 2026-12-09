@@ -366,8 +366,7 @@ go back to shows at once, with the model it had.
   inspector shows the read in flight).
 - `<Link>` and an active-link state; error pages (a failed transition stays on the page).
 - Tabs' back: at a tab's root, the system's back leaves the tabs' page instead of going to the first tab.
-- Rapid transitions in the same tick may share one history entry. An aborted follow after a native pop (a guard on
-  the page a back reveals) leaves the tree and the router apart.
+- Rapid transitions in the same tick may share one history entry.
 - `@tabs` changing after render; slide direction on the browser's back and forward.
   :::
 

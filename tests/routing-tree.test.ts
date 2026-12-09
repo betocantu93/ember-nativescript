@@ -1,5 +1,6 @@
 // The routing tree on a phone (no history), through the real router: tests/routing-fixtures.gts boots as an Ember
 // Application, and pages render into fake views and Frames.
+import type Transition from '@ember/routing/transition';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FakeFrame, FakeView } from '../src/fake-adapter.ts';
@@ -145,6 +146,44 @@ describe('the routing tree: stacks', () => {
     expect(app!.router.currentURL).toBe('/todos/1');
     expect(app!.urls).toEqual(['/', '/todos/1']);
     expect(app!.frame.stack).toHaveLength(2);
+  });
+
+  it('puts the page back when the router refuses a native back (a guard aborts the follow)', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    // An "unsaved changes" guard: the page is already gone on the phone, the router says no.
+    const refuse = (transition: Transition): void => transition.abort();
+    app!.router.on('routeWillChange', refuse);
+    await app!.back();
+    app!.router.off('routeWillChange', refuse);
+    await app!.settled();
+    expect(app!.router.currentURL).toBe('/todos/1');
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(app!.frame.stack).toHaveLength(2);
+    expect(app!.find('#title').text).not.toBe('Home');
+    expect(app!.controller.errors).toEqual([]);
+    // And the next back, allowed, goes.
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.urls).toEqual(['/']);
+  });
+
+  it('follows a guard that redirects a native back, without putting the page back', async () => {
+    await start();
+    await app!.visit('/todos/1');
+    let once = true;
+    const redirect = (transition: Transition): void => {
+      if (!once || transition.to?.name !== 'index') return;
+      once = false;
+      app!.router.transitionTo('search');
+    };
+    app!.router.on('routeWillChange', redirect);
+    await app!.back();
+    await app!.settled();
+    app!.router.off('routeWillChange', redirect);
+    expect(app!.router.currentURL).toBe('/search');
+    expect(app!.urls).not.toContain('/todos/1');
+    expect(app!.controller.errors).toEqual([]);
   });
 
   it('stays on the page when a transition fails (an error substate), without a page for the failed route', async () => {

@@ -150,6 +150,8 @@ export class NavigationController {
   /** Set while a transition the browser's back or forward started runs: its history entry is already there. */
   #fromPop = false;
   #first = true;
+  /** Counts the router's transitions, so a follow knows when another one (a redirect) took over from it. */
+  #transitions = 0;
   #work: Promise<unknown> = Promise.resolve();
   #stopPop: (() => void) | undefined;
   /** A history write waiting for a rewind's popstate. */
@@ -183,6 +185,7 @@ export class NavigationController {
 
   onRouteWillChange = (transition: Transition): void => {
     if (!transition.isIntermediate) this.location.lastMethod = undefined;
+    this.#transitions++;
   };
 
   onRouteDidChange = (transition: Transition): void => {
@@ -652,9 +655,23 @@ export class NavigationController {
       restore?.();
       throw error;
     }
+    const started = this.#transitions;
+    let rejected = false;
     const done = Promise.resolve(transition)
-      .catch(() => undefined)
-      .finally(restore);
+      .catch(() => {
+        rejected = true;
+      })
+      .finally(restore)
+      .then(() => {
+        // The router refused (a guard aborted, no redirect): the page is already off the screen, so it comes back,
+        // and the tree shows where the router still is.
+        const refused =
+          rejected &&
+          this.#transitions === started &&
+          focusedLeaf(this.root) === leaf &&
+          this.router.currentURL !== leaf.url;
+        if (refused) this.reconcile(this.router.currentRoute);
+      });
     this.#work = this.#work.then(() => done);
     return done;
   }

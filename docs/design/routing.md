@@ -177,6 +177,9 @@ deepest stack, back and forward, and the fetch counter not moving on a back.
 
 Building it found, and fixed:
 
+- A guard that aborted the router's follow after a native back (an "unsaved changes" check) left the tree on the page
+  under it and the router on the page that went: the page now comes back, as the router still shows it. A guard that
+  redirects is followed.
 - A back to a route without a dynamic segment (a list, a tab's index) ran its `model()` again: the follow passes the
   kept models through `Route#deserialize` for that transition (`keepModels`, one more Ember touchpoint).
 - On the web, the in-app back was always `history.back()`, wrong when the entry before was another tab or a page a
@@ -196,7 +199,6 @@ Building it found, and fixed:
 - `<Link>`, tabs' back behavior (back at a tab's root leaves the tabs' page instead of going to the first tab), error
   substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser back/forward.
 - Rapid transitions: history entries are written once pages render, so two transitions in the same tick may share one.
-- An aborted follow after a native pop (a guard on the page a back reveals) leaves the tree and the router apart.
 - `@tabs` changing after render.
 
 ### Only a device can tell
