@@ -62,6 +62,22 @@
       "types": "./dist/src/vite-web.d.ts",
       "default": "./dist/src/vite-web.js"
     },
+    "./routing": {
+      "types": "./dist/src/routing/index.d.ts",
+      "default": "./dist/src/routing/index.js"
+    },
+    "./routing/native": {
+      "types": "./dist/src/routing/native.d.ts",
+      "default": "./dist/src/routing/native.js"
+    },
+    "./routing/web": {
+      "types": "./dist/src/routing/web.d.ts",
+      "default": "./dist/src/routing/web.js"
+    },
+    "./routing/testing": {
+      "types": "./dist/src/routing/testing.d.ts",
+      "default": "./dist/src/routing/testing.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,
@@ -71,16 +87,20 @@
     "typecheck": "ember-tsc --noEmit -p tsconfig.glint.json && ember-tsc --noEmit -p run/tsconfig.json && ember-tsc --noEmit -p template/tsconfig.repo.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "try:ember": "node scripts/try-ember.mjs",
     "build:android": "pnpm build && pnpm --filter ember-nativescript-demo build:android",
     "build:ios": "pnpm build && pnpm --filter ember-nativescript-demo build:ios",
     "build:run:android": "pnpm build && pnpm --filter ember-nativescript-run build:android",
     "build:run:ios": "pnpm build && pnpm --filter ember-nativescript-run build:ios",
     "prepack": "pnpm build",
-    "docs:dev": "pnpm --filter ember-nativescript-docs dev",
-    "docs:build": "pnpm --filter ember-nativescript-docs build",
+    "docs:dev": "pnpm build:showcase && pnpm --filter ember-nativescript-docs dev",
+    "docs:build": "pnpm build:showcase && pnpm --filter ember-nativescript-docs build",
     "web:template": "vite -c web.template.config.ts",
     "web:demo": "vite -c web.demo.config.ts",
-    "web:routed": "vite -c web.routed.config.ts"
+    "web:routed": "vite -c web.routed.config.ts",
+    "web:routing": "vite -c web.routing.config.ts",
+    "web:showcase": "vite -c web.showcase.config.ts",
+    "build:showcase": "vite build -c web.showcase.config.ts"
   },
   "peerDependencies": {
     "@glimmer/component": "^2.0.0",

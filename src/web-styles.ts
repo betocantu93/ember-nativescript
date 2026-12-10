@@ -146,6 +146,8 @@ export const WEB_STYLES = /* css */ `
 .ns-modal { width: 100%; max-height: 92%; border-radius: 12px 12px 0 0; background: #fff; overflow: auto;
   padding-bottom: env(safe-area-inset-bottom); }
 .ns-modal-fullscreen { position: absolute; inset: 0; background: #fff; overflow: auto; }
+/* A modal's page isn't in a frame's stack: it shows while it's open. */
+.ns-modal-backdrop > .ns-page { visibility: visible; }
 .ns-dark .ns-modal, .ns-dark .ns-modal-fullscreen { background: #1c1c1e; }
 `;
 

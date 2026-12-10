@@ -1,0 +1,149 @@
+/* The showcase's styles: NativeScript CSS (numbers are device-independent pixels), the same on a phone and here. */
+
+.section {
+  padding: 18 16 6 16;
+  font-size: 13;
+  color: #8a8a8e;
+  text-transform: uppercase;
+}
+
+.row {
+  padding: 12 16;
+  border-bottom-width: 1;
+  border-bottom-color: #e5e5ea;
+}
+
+.row-title {
+  font-size: 17;
+}
+
+.row-detail {
+  font-size: 13;
+  color: #8a8a8e;
+  margin-top: 2;
+}
+
+.chevron {
+  font-size: 22;
+  color: #c7c7cc;
+  margin-left: 8;
+  vertical-align: middle;
+}
+
+.badge {
+  color: #0a84ff;
+  font-size: 12;
+  vertical-align: middle;
+}
+
+.h1 {
+  font-size: 26;
+  font-weight: bold;
+  padding: 20 16 4 16;
+}
+
+.h2 {
+  font-size: 20;
+  font-weight: bold;
+}
+
+.body {
+  font-size: 17;
+  padding: 8 16;
+}
+
+.muted {
+  color: #8a8a8e;
+}
+
+.pad {
+  padding: 4 16;
+}
+
+.pill {
+  margin: 4 16;
+  padding: 4 10;
+  border-radius: 12;
+  background-color: #eef4ff;
+  color: #0a60d0;
+  font-size: 13;
+  horizontal-align: left;
+}
+
+.filters {
+  padding: 10 12 4 12;
+}
+
+.chip {
+  margin: 4;
+  padding: 6 14;
+  min-height: 0;
+  border-radius: 16;
+  background-color: #f2f2f7;
+  color: #3a3a3c;
+  font-size: 14;
+}
+
+.chip-on {
+  background-color: #0a84ff;
+  color: white;
+}
+
+.fetches {
+  margin: 24 16;
+  padding: 8 12;
+  border-radius: 8;
+  background-color: #fff7e6;
+  color: #8a5a00;
+  font-size: 13;
+}
+
+.profile {
+  padding: 20 16 12 16;
+}
+
+.avatar {
+  width: 56;
+  height: 56;
+  border-radius: 28;
+  background-color: #e04e39;
+  color: white;
+  font-size: 20;
+  font-weight: bold;
+  text-align: center;
+  margin-right: 14;
+}
+
+.segments {
+  margin: 4 16 8 16;
+}
+
+.wizard,
+.login {
+  padding: 20 16;
+}
+
+.field {
+  margin: 12 0 4 0;
+  padding: 10 12;
+  border-radius: 10;
+  background-color: #f2f2f7;
+  font-size: 17;
+}
+
+.primary {
+  margin-top: 16;
+  background-color: #e04e39;
+  color: white;
+  border-radius: 10;
+  font-weight: bold;
+}
+
+.link {
+  color: #0a84ff;
+}
+
+.loading {
+  padding: 40;
+  vertical-align: middle;
+}

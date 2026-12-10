@@ -26,6 +26,8 @@ export interface RenderNativeOptions {
   root?: string;
   args?: Record<string, unknown>;
   owner?: object;
+  /** An element to render into, made with `document.createElement`, in place of a new `root`. */
+  into?: NativeElement;
 }
 
 export function createDocument(adapter: NativeAdapter): NativeDocument {
@@ -35,10 +37,10 @@ export function createDocument(adapter: NativeAdapter): NativeDocument {
 
 export function renderNative<View>(
   component: object,
-  { document, root = 'page', args, owner = {} }: RenderNativeOptions,
+  { document, root = 'page', args, owner = {}, into }: RenderNativeOptions,
 ): NativeRoot<View> {
-  const element = document.createElement(root);
-  if (!element.view) throw new Error(`[ember-nativescript] <${root}> has no view, so it can't be a root.`);
+  const element = into ?? document.createElement(root);
+  if (!element.view) throw new Error(`[ember-nativescript] <${element.localName}> has no view, so it can't be a root.`);
 
   const result = renderComponent(component, {
     into: element as unknown as Element,

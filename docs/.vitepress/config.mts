@@ -64,6 +64,7 @@ export default defineConfig({
           { text: 'Tests without a phone', link: '/guide/testing' },
           { text: 'In a browser', link: '/guide/web' },
           { text: "With Ember's router", link: '/guide/application' },
+          { text: 'Routing (preview)', link: '/guide/routing' },
         ],
       },
       {

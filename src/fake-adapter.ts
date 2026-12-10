@@ -314,6 +314,26 @@ export class FakeFrame implements FrameHost<FakeView> {
     this.top.notify('navigatedTo', { isBackNavigation: true });
   }
 
+  /** Shows a page in place of the top one, which leaves the stack as a back would drop it. */
+  replace(page: FakeView, options: ShowOptions): void {
+    const previous = this.stack.at(-1);
+    this.shown.push({ page, ...options });
+    previous?.notify('navigatedFrom', { isBackNavigation: false });
+    if (previous) this.stack.pop();
+    this.stack.push(page);
+    page.notify('navigatedTo', { isBackNavigation: false });
+  }
+
+  /** What Frame.goBack(entry) does: back to a page under the top one, the pages above it dropped. */
+  backTo(page: FakeView): void {
+    const index = this.stack.indexOf(page);
+    if (index === -1 || index === this.stack.length - 1) return;
+    const top = this.stack.at(-1)!;
+    this.stack.length = index + 1;
+    top.notify('navigatedFrom', { isBackNavigation: true });
+    page.notify('navigatedTo', { isBackNavigation: true });
+  }
+
   showModal(view: FakeView, options: ModalHostOptions): void {
     this.modals.push({ view, ...options });
   }
