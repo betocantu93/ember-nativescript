@@ -4,6 +4,13 @@
 
 Routing tree (preview, `ember-nativescript/routing`):
 
+- Loading pages: a transition that enters Ember's loading substate (a slow `model()` with `templates/loading.gts`,
+  or one nearer the route) shows that template as a page at once; the transition's page takes its place without a
+  second slide. A back, an abort, a redirect, another transition or an error page takes it off. No history entry.
+- A modal route that takes a page's place (`replaceWith`, or filling a loading page) takes that page off its frame;
+  before, it stayed under the modal. On the web, a back during a page's slide-in no longer leaves the page under it
+  hidden.
+
 - Error pages: a transition that fails into Ember's error substate (`templates/error.gts`, or one nearer the route)
   shows that template, with the error as `@model`, as a page over the one it failed from, in the stack of the
   substate's outlet. A back closes it, the next transition takes its place; on the web it has a history entry of its

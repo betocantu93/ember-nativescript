@@ -131,14 +131,19 @@ export const isSubstate = (name: string): boolean => /(^|[._])(loading|error)$/.
 /** Whether a route name is an error substate: `error`, `todos.error`, `todos.todo_error`. */
 export const isErrorSubstate = (name: string): boolean => /(^|[._])error$/.test(name);
 
+/** Whether a route name is a loading substate: `loading`, `todos.loading`, `todos.todo_loading`. */
+export const isLoadingSubstate = (name: string): boolean => /(^|[._])loading$/.test(name);
+
 /**
- * The route in whose outlet Ember shows an error substate: `todos` for `todos.error` and `todos.todo_error`, the
- * application (`''`) for `error` and `todos_error`.
+ * The route in whose outlet Ember shows a loading or error substate: `todos` for `todos.error` and `todos.todo_error`,
+ * the application (`''`) for `error` and `todos_error`.
  */
 export function substateParent(name: string): string {
-  if (name.endsWith('.error')) return name.slice(0, -'.error'.length);
-  if (!name.endsWith('_error')) return '';
-  const base = name.slice(0, -'_error'.length);
+  const dotted = /\.(loading|error)$/.exec(name);
+  if (dotted) return name.slice(0, dotted.index);
+  const sibling = /_(loading|error)$/.exec(name);
+  if (!sibling) return '';
+  const base = name.slice(0, sibling.index);
   return base.includes('.') ? base.slice(0, base.lastIndexOf('.')) : '';
 }
 

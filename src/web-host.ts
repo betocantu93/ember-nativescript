@@ -74,7 +74,8 @@ export class WebFrameHost implements FrameHost<View> {
     emit(page, 'navigatingTo', { isBackNavigation: false });
 
     const finish = (): void => {
-      if (previous) {
+      // A back during the slide (a loading page taken off at once) showed the previous page again: it stays shown.
+      if (previous && this.#stack.at(-1)?.page !== previous.page) {
         previous.page.classList.remove('ns-current');
         previous.page.inert = true;
         emit(previous.page, 'navigatedFrom', { isBackNavigation: false });

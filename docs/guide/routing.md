@@ -223,6 +223,17 @@ export default class NewCardRoute extends Route {
 }
 ```
 
+### Loading pages
+
+When a transition's `model()` takes time and the app has a loading template for it (`templates/loading.gts`, or one
+nearer the route), Ember enters its loading substate, and the tree shows that template as a page at once, sliding in
+over the page you're on. When the transition is done, its page takes the loading page's place without a second slide
+(a modal opens over the page under it). A back from the loading page stops the transition; an abort takes the page
+off; a redirect's page, another transition's page or an error page takes its place. A loading page has no history
+entry and isn't in snapshots. Without a loading template, the page you're on stays until the transition is done.
+
+The same template shows the pages a reload restores under the focused one until a back reveals them.
+
 ### Error pages
 
 A transition whose `model()` (or another hook) throws goes to Ember's error substate, as without the tree:
@@ -421,9 +432,6 @@ go back to shows at once, with the model it had.
 
 ::: warning Not done
 
-- Provisional loading pages: while a slow `model()` runs, the page you're on stays, with no sign of loading (the
-  inspector shows the read in flight).
-- Rapid transitions in the same tick may share one history entry.
 - Slide direction on the browser's back and forward.
   :::
 

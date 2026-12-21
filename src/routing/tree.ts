@@ -58,6 +58,11 @@ export class TreeEntry {
    * failed from, at that page's URL, until a back or the next transition takes it off. Not in snapshots.
    */
   readonly error: boolean;
+  /**
+   * A loading substate's page (`templates/loading.gts`), pushed as a slow transition starts: the transition's page takes
+   * its place when it finishes, without a second slide; an abort takes it off. Not in snapshots.
+   */
+  readonly provisional: boolean;
   /** The stack the entry is in. */
   parent: StackNav | undefined;
   /** The navigator the entry's page holds, once its `<Stack />` or `<Tabs />` rendered. */
@@ -73,6 +78,7 @@ export class TreeEntry {
     status?: EntryStatus;
     modal?: boolean;
     error?: boolean;
+    provisional?: boolean;
   }) {
     this.key = init.key ?? newKey();
     this.levels = init.levels;
@@ -81,6 +87,12 @@ export class TreeEntry {
     this.status = init.status ?? 'ready';
     this.modal = init.modal ?? false;
     this.error = init.error ?? false;
+    this.provisional = init.provisional ?? false;
+  }
+
+  /** An error or loading page: not one to come back to. */
+  get transient(): boolean {
+    return this.error || this.provisional;
   }
 
   get ready(): boolean {
@@ -356,7 +368,7 @@ export function snapshot(nav: StackNav): StackSnap;
 export function snapshot(nav: Nav): NavSnap;
 export function snapshot(nav: Nav): NavSnap {
   if (nav.kind === 'stack') {
-    return { kind: 'stack', entries: nav.entries.filter((entry) => !entry.error).map(snapshotEntry) };
+    return { kind: 'stack', entries: nav.entries.filter((entry) => !entry.transient).map(snapshotEntry) };
   }
   const branches: Record<string, StackSnap> = {};
   for (const [route, branch] of nav.branches) {

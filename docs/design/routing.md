@@ -104,8 +104,17 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
 - `app.visit(url, { isBrowser: false, shouldRender: false, location: '<name>' })`, the location looked up by name.
 - The custom location's `setURL` (push) and `replaceURL` (replace), queued before `routeDidChange` is sent.
 - `routeWillChange` then `routeDidChange`; a redirect sends `routeDidChange` only for where it lands.
-- Loading substates send `routeWillChange` with `isIntermediate` and never `routeDidChange`.
-- A handled error sends `routeDidChange` for the rolled-back transition (`isAborted`), with the URL unchanged: skipped.
+- Loading substates send `routeWillChange` with `isIntermediate` and never `routeDidChange`: the tree pushes a loading
+  page then. An aborted slow transition leaves `currentRouteName` on the loading substate, so the tree counts the
+  transitions under way instead of reading it.
+- A handled error sends `routeWillChange` with `isIntermediate` for the error substate, whose controller's `model` is
+  the error (the tree shows its page), then `routeDidChange` for the rolled-back transition (`isAborted`), with the URL
+  unchanged: skipped.
+- A substate shows in the outlet of the route above the one it's for (`items.item_error` in `items`'s), which the tree
+  reads as the stack its page goes in.
+- `routeWillChange` / `routeDidChange` through the router service's own `on`: not deprecated in 7.5 (the `Evented`
+  mixin is, RFC #1111), though the source says it will be. 7.5 also adds the Route Manager API (RFC #1169); the tree
+  uses classic routes through the public router service, and runs unchanged on 7.5.0, 7.6.0-beta.1 and 7.6.0-alpha.7.
 - `transitionTo` with a model object skips `model()` and runs `beforeModel`, `afterModel`, `redirect`,
   `setupController`.
 - RouteInfo: `name`, `localName`, `params`, `paramNames`, `queryParams`, `parent`, `attributes`. A route given a model
@@ -118,7 +127,8 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
 
 1. The tree: stacks, tabs, nesting to any depth, modals, native pops, history and reload. **Done in the spike.**
 2. Provisional loading pages: on a slow transition, push a loading page at once, fill it on `routeDidChange`, take it
-   off on abort or redirect. **Not done.**
+   off on abort or redirect. **Done**: Ember's loading substate (`routeWillChange` with `isIntermediate`) is the
+   signal; the transition's page replaces the loading page without animation.
 3. `<Link>` with the tree's semantics (**done**: `navigate` goes back to a page the tree has, with its models; `push`
    always pushes on the link's stack; `replace`), tabs' back behavior (**done**: a back at the root of a tab other
    than the first goes to the first tab), `@tabs` changing after render (**done**), error substate pages (**done**: a
@@ -151,10 +161,11 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 | `tests/routing-web.test.ts`            |    26 | the app with a FakeHistory: history, back/forward, reload, links           |
 | `tests/routing-link.test.ts`           |    13 | `link` and `<Link>`: navigate, push, replace, active, on the web           |
 | `tests/routing-error.test.ts`          |     9 | error substates as pages: where, back, the next page, history              |
-| `tests/routing-ember-contract.test.ts` |    13 | one test per Ember assumption                                              |
+| `tests/routing-loading.test.ts`        |    10 | loading pages: filled, replaced, aborted, back, error, modal, history      |
+| `tests/routing-ember-contract.test.ts` |    14 | one test per Ember assumption                                              |
 | `tests/routing-showcase.test.ts`       |    11 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 204 tests in the main config, 137 of them the routing tree's, plus 3 in the
+Results per ember-source (the whole suite: 215 tests in the main config, 148 of them the routing tree's, plus 3 in the
 template config), with `pnpm try:ember <version>`:
 
 | ember-source  | Result   |
@@ -203,7 +214,6 @@ Building it found, and fixed:
 
 ### Not done
 
-- Provisional loading pages (phase 2).
 - Slide direction on browser back/forward.
 
 ### Only a device can tell

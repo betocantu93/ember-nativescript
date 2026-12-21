@@ -29,6 +29,7 @@ import {
   controllerOf,
   explainOutletError,
   isErrorSubstate,
+  isLoadingSubstate,
   isSubstate,
   keepModels,
   type Level,
@@ -234,6 +235,8 @@ export class NavigationController {
   #first = true;
   #reconcileSeq = 0;
   #historyWritten = false;
+  /** The router's transitions under way, for a loading page to know whether one is still coming. */
+  readonly #inFlight = new Set<Transition>();
   /** This reconcile put a page in an error page's place. */
   #replacedError = false;
   /** Counts the router's transitions, so a follow knows when another one (a redirect) took over from it. */
@@ -273,7 +276,18 @@ export class NavigationController {
     // A failed transition's error substate: Ember enters it in place, the URL unchanged.
     const to = transition.to;
     if (transition.isIntermediate && to && isErrorSubstate(to.name)) this.#errorSubstate(to.name);
+    // A slow transition's loading substate: a provisional page at once.
+    if (transition.isIntermediate && to && isLoadingSubstate(to.name)) this.#loadingSubstate(to.name);
     if (transition.isIntermediate || transition.isAborted) return;
+    // A transition that doesn't finish (aborted, failed, redirected) leaves no loading page behind.
+    this.#inFlight.add(transition);
+    Promise.resolve(transition).then(
+      () => this.#inFlight.delete(transition),
+      () => {
+        this.#inFlight.delete(transition);
+        this.#transitionEnded();
+      },
+    );
     this.location.lastMethod = undefined;
     this.#transitions++;
   };
@@ -308,7 +322,7 @@ export class NavigationController {
       this.#replacedError = false;
       this.#reconcileStack(this.root, chain, context);
       if (this.#replacedError) context.method = 'replace';
-      this.#dropErrorPages();
+      this.#dropTransient();
       this.#commit(context);
     } catch (error) {
       this.#fail(error);
@@ -319,10 +333,13 @@ export class NavigationController {
     const { span, rest } = this.#span(chain);
     let plan: ReturnType<typeof planStack> =
       context.pushIn === stack ? { kind: 'push' } : planStack(stack, span, context.method);
-    // An error page isn't a page to go back to: the next page takes its place, and its history entry's.
-    if (plan.kind === 'push' && stack.top?.error) {
+    // An error page isn't a page to go back to: the next page takes its place, and its history entry's. A loading page
+    // is the transition's own: its page fills it, without a second slide.
+    let filling = false;
+    if (plan.kind === 'push' && stack.top?.transient) {
+      if (stack.top.error) this.#replacedError = true;
+      else filling = true;
       plan = { kind: 'replace' };
-      this.#replacedError = true;
     }
     let entry: TreeEntry;
     if (plan.kind === 'keep') {
@@ -340,7 +357,7 @@ export class NavigationController {
         query: context.query,
         modal: presentationOf(this.instance, span.at(-1)!.name) === 'modal',
       });
-      if (plan.kind === 'replace') this.#replace(stack, entry, context.animated);
+      if (plan.kind === 'replace') this.#replace(stack, entry, context.animated && !filling);
       else this.#push(stack, entry, context.animated);
     }
     this.#fill(entry, span, context);
@@ -528,6 +545,17 @@ export class NavigationController {
     const options = { animated, clearHistory: false, backstackVisible: true };
     if (old?.modal) host.closeModal(this.#pages.get(old)!.view, undefined);
     if (entry.modal) {
+      // A modal in a page's place (a loading page's, a replaceWith's): the page leaves its frame, the modal opens over
+      // the one under it.
+      if (old && !old.modal && stack.entries.some((each) => each !== entry && !each.modal)) {
+        const finish = this.#releaseWhenGone(old);
+        try {
+          host.back();
+        } catch (error) {
+          finish?.();
+          throw error;
+        }
+      } else if (old) this.#release(old);
       host.showModal(root.view, {
         fullscreen: true,
         animated,
@@ -540,7 +568,7 @@ export class NavigationController {
       // A host that can't replace (an old one) shows the page over the old one, which stays in its back stack.
       host.show(root.view, options);
     }
-    if (old) this.#release(old);
+    if (old && !entry.modal) this.#release(old);
   }
 
   // Takes the entries above `index` off a stack: modals close, pages go back at once.
@@ -558,28 +586,7 @@ export class NavigationController {
     for (const entry of removed) {
       if (entry !== topPage) this.#release(entry);
     }
-    let finishRelease: (() => void) | undefined;
-    if (topPage) {
-      const detached = this.#detachRelease(topPage);
-      if (detached) {
-        let done = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const onNavigatedFrom = (): void => finish();
-        const finish = (): void => {
-          if (done) return;
-          done = true;
-          if (timer !== undefined) clearTimeout(timer);
-          this.#releasing.delete(finish);
-          detached.element.removeEventListener('navigatedFrom', onNavigatedFrom);
-          for (const root of detached.roots) root.destroy();
-        };
-        finishRelease = finish;
-        this.#releasing.add(finish);
-        detached.element.addEventListener('navigatedFrom', onNavigatedFrom);
-        timer = setTimeout(finish, POP_RELEASE_TIMEOUT);
-        (timer as { unref?: () => void }).unref?.();
-      }
-    }
+    const finishRelease = topPage ? this.#releaseWhenGone(topPage) : undefined;
     const target = [...stack.entries].reverse().find((entry) => !entry.modal);
     try {
       if (pages.length === 1) host.back();
@@ -591,6 +598,29 @@ export class NavigationController {
       finishRelease?.();
       throw error;
     }
+  }
+
+  // A page that slides out: off the tree now, its page destroyed once NativeScript says it left (`navigatedFrom`), or a
+  // second later. Returns what releases it at once.
+  #releaseWhenGone(entry: TreeEntry): (() => void) | undefined {
+    const detached = this.#detachRelease(entry);
+    if (!detached) return undefined;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onNavigatedFrom = (): void => finish();
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      if (timer !== undefined) clearTimeout(timer);
+      this.#releasing.delete(finish);
+      detached.element.removeEventListener('navigatedFrom', onNavigatedFrom);
+      for (const root of detached.roots) root.destroy();
+    };
+    this.#releasing.add(finish);
+    detached.element.addEventListener('navigatedFrom', onNavigatedFrom);
+    timer = setTimeout(finish, POP_RELEASE_TIMEOUT);
+    (timer as { unref?: () => void }).unref?.();
+    return finish;
   }
 
   #detachRelease(entry: TreeEntry): { element: NativeElement; roots: NativeRoot[] } | undefined {
@@ -872,7 +902,8 @@ export class NavigationController {
   #historyDistance(stack: StackNav, index: number): number {
     const top = stack.top;
     const target = stack.entries[index];
-    if (!top || !target || !focusedPath(this.root).includes(top)) return 0;
+    // A loading page has no history entry: the tree takes it off.
+    if (!top || !target || top.provisional || !focusedPath(this.root).includes(top)) return 0;
     const state = this.history!.state;
     if (!isTreeState(state)) return 0;
     const trail = trailOf(state);
@@ -910,12 +941,13 @@ export class NavigationController {
       error: true,
     });
     const animated = this.#animate && stack.entries.length > 0;
-    const replace = stack.top?.error === true;
-    if (replace) this.#replace(stack, entry, animated);
+    const top = stack.top;
+    if (top?.transient) this.#replace(stack, entry, animated);
     else this.#push(stack, entry, animated);
     // On the web, a history entry of its own (the tree in it without the error page), so the browser's back closes it.
+    // A loading page it takes the place of had no history entry; an error page had.
     this.#writeHistory({
-      method: replace ? 'replace' : 'push',
+      method: top?.error ? 'replace' : 'push',
       query: {},
       url: entry.url,
       animated,
@@ -936,16 +968,59 @@ export class NavigationController {
     return this.root;
   }
 
-  // Error pages that aren't the focused page any more (another tab, a page that took the place of the one under them)
-  // go: they aren't pages to come back to.
-  #dropErrorPages(): void {
+  // Error and loading pages that aren't the focused page any more (another tab, a page that took the place of the one
+  // under them) go: they aren't pages to come back to. With `all`, the focused one too, with its slide back.
+  #dropTransient(all = false): void {
     const focused = focusedLeaf(this.root);
     for (const entry of [...entriesIn(this.root)]) {
       const stack = entry.parent;
-      if (!entry.error || entry === focused || !stack) continue;
+      if (!stack || !(entry.error || entry.provisional)) continue;
+      if (entry === focused && !(all && entry.provisional)) continue;
       const index = stack.entries.indexOf(entry);
-      if (index > 0) this.#pop(stack, index - 1, false);
+      if (index > 0) this.#pop(stack, index - 1, entry === focused);
     }
+  }
+
+  // Loading pages ----------------------------------------------------------------------------------------------------
+
+  #loadingSubstate(name: string): void {
+    queueMicrotask(() => {
+      if (this.router.currentRouteName !== name) return;
+      try {
+        this.#showLoading(name);
+      } catch (error) {
+        this.#fail(error);
+      }
+    });
+  }
+
+  // Over the focused page, in the stack of the substate's outlet; a deeper loading substate of the same transition, or
+  // an error page, takes the place of the one there.
+  #showLoading(name: string): void {
+    const stack = this.#stackForOutletOf(substateParent(name));
+    const top = stack.top;
+    if (top?.provisional && top.route === name) return;
+    const entry = new TreeEntry({
+      levels: [{ name, params: {} }],
+      url: this.router.currentURL ?? '/',
+      provisional: true,
+    });
+    if (top?.transient) this.#replace(stack, entry, false);
+    else this.#push(stack, entry, this.#animate && stack.entries.length > 0);
+    this.#dropTransient();
+  }
+
+  // A transition that didn't finish: a loading page it left goes, unless another transition is under way (a redirect's,
+  // or the one that took over), whose page or loading page takes its place.
+  #transitionEnded(): void {
+    queueMicrotask(() => {
+      if (this.#inFlight.size > 0) return;
+      try {
+        this.#dropTransient(true);
+      } catch (error) {
+        this.#fail(error);
+      }
+    });
   }
 
   // Links ------------------------------------------------------------------------------------------------------------
@@ -1056,10 +1131,10 @@ export class NavigationController {
    * URL when one of them is a placeholder, whose models aren't loaded.
    */
   #follow(options?: { fromPop?: boolean }): Promise<unknown> {
-    this.#dropErrorPages();
+    this.#dropTransient();
     const path = focusedPath(this.root);
     const leaf = path.at(-1);
-    if (!leaf) return Promise.resolve();
+    if (!leaf || leaf.provisional) return Promise.resolve();
     // A tab whose first page is an error page: its URL again, a retry.
     if (leaf.error) return this.#transition(leaf.url, options);
     const levels = path.flatMap((entry) => entry.levels);

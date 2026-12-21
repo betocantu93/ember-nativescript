@@ -14,7 +14,10 @@ import { createDocument, renderNative } from '../src/render.ts';
 import {
   bootOptions,
   chainOf,
+  controllerOf,
   explainOutletError,
+  isErrorSubstate,
+  isLoadingSubstate,
   isSubstate,
   keepModels,
   LOCATION_NAME,
@@ -22,6 +25,7 @@ import {
   lookupTemplate,
   queryOf,
   registerTreeLocation,
+  substateParent,
   templateNameOf,
   TreeLocation,
   treeLocation,
@@ -106,6 +110,27 @@ describe(`Ember ${VERSION}: what the routing tree relies on`, () => {
     expect(isSubstate('items_loading')).toBe(true);
     expect(isSubstate('data-loading')).toBe(false);
     expect(isSubstate('items.data-loading')).toBe(false);
+    expect(isLoadingSubstate('items.item_loading')).toBe(true);
+    expect(isLoadingSubstate('items.error')).toBe(false);
+    // Where Ember shows it: in the outlet of the route above the one that's loading.
+    expect(substateParent('loading')).toBe('');
+    expect(substateParent('items_loading')).toBe('');
+    expect(substateParent('items.loading')).toBe('items');
+    expect(substateParent('items.item_loading')).toBe('items');
+  });
+
+  it('leaves currentRouteName on the loading substate when a slow transition is aborted', async () => {
+    await boot('/');
+    const transition = router.transitionTo('/slow');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(router.currentRouteName).toBe('loading');
+    transition.abort();
+    // The aborted transition settles once the model it waits for does.
+    release!();
+    await settle(transition);
+    // So the tree counts the transitions under way to know whether a loading page still has one coming.
+    expect(router.currentRouteName).toBe('loading');
+    expect(router.currentURL).toBe('/');
   });
 
   it('sends routeDidChange for a handled error with the transition rolled back (isAborted), the URL unchanged', async () => {
@@ -121,6 +146,12 @@ describe(`Ember ${VERSION}: what the routing tree relies on`, () => {
     expect(isSubstate('items_error')).toBe(true);
     expect(isSubstate('payment-error')).toBe(false);
     expect(isSubstate('items.payment-error')).toBe(false);
+    // The error page: the substate's controller has the error as its model, as Ember's error template gets it.
+    expect(router.currentRouteName).toBe('error');
+    expect((controllerOf(instance, 'error') as { model?: Error }).model?.message).toBe('nope');
+    expect(isErrorSubstate('items.item_error')).toBe(true);
+    expect(substateParent('error')).toBe('');
+    expect(substateParent('items.item_error')).toBe('items');
   });
 
   it('skips model() for a route given a model object, and runs its other hooks', async () => {
