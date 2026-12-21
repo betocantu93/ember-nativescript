@@ -1,60 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 and template 9.3.0
 
-Routing tree (preview, `ember-nativescript/routing`):
+Upgrading from 0.3.1: bump `ember-nativescript` to `^0.4.0` (a caret on 0.3 doesn't reach 0.4); nothing else changes
+for an app that doesn't import `ember-nativescript/routing`. Needed to run on ember-source 7.5. 0.3.2 was prepared
+but never published: what it had is here.
 
-- Slide direction on the web: a browser forward slides its page in as a push; a back slides as a pop, also of several
-  pages, and a page the stack no longer had comes in from the left (NativeScript's `slideRight` transition, which
-  the web host now follows in `show` and `replace`). Each history entry records its depth.
-
-- Loading pages: a transition that enters Ember's loading substate (a slow `model()` with `templates/loading.gts`,
-  or one nearer the route) shows that template as a page at once; the transition's page takes its place without a
-  second slide. A back, an abort, a redirect, another transition or an error page takes it off. No history entry.
-- A modal route that takes a page's place (`replaceWith`, or filling a loading page) takes that page off its frame;
-  before, it stayed under the modal. On the web, a back during a page's slide-in no longer leaves the page under it
-  hidden.
-
-- Error pages: a transition that fails into Ember's error substate (`templates/error.gts`, or one nearer the route)
-  shows that template, with the error as `@model`, as a page over the one it failed from, in the stack of the
-  substate's outlet. A back closes it, the next transition takes its place; on the web it has a history entry of its
-  own. Without an error template nothing changes.
-
-- Links: the `link` modifier on any element and `<Link>` (a `stackLayout` that yields whether the router is there).
-  A tap navigates as React Navigation's `navigate`: a page the tree has below in a focused stack, or in another tab,
-  is gone back to with its models (no `model()` again; on the web, the browser's back). `push=true` always pushes on
-  the link's stack; `replace=true` is `replaceWith`. `@nav.navigate()` and `@nav.push()` from a page. On the web, a
-  link has `role="link"`, Enter, `aria-current` and opens in a new tab with Ctrl, ⌘, Shift or the middle button.
-
-- A back at the root of a tab other than the first goes to the first tab, as React Navigation's default: Android's
-  back button (before the Frame takes it) and `@nav.back()`, whose `canGoBack` says so. On the web it's the
-  browser's back when the entry before shows that tab. iOS's swipe still leaves the tabs' page.
-  `<Tabs @backBehavior='none' />` keeps the old behavior.
-- `@tabs` can add or remove tabs after render: the other tabs keep their stacks, and when the shown tab goes, the
-  first tab takes over (on the web, the browser's back when the entry before is that tab's page).
-
-- Changing a tab's title or icon in `@tabs` keeps the tabs and each tab's stack. Tabs are keyed by route.
-- Two transitions in the same tick each get their own history entry, and a back or forward the browser made is told
-  apart by its transition, not by a flag another transition could see.
-- A page an animated back takes off stays rendered until NativeScript says it left (`navigatedFrom`), or a second, so
-  the pop animation doesn't show an empty page.
-- Kept models (a back that doesn't run `model()` again) go to the follow's own transition only: a concurrent one or a
-  redirect runs the route's `deserialize`, and overlapping follows put it back in any order.
-- A guard that refuses a follow while the router shows a loading substate puts back the page the router was on.
-- A link from outside stops walking its shorter URLs when one of them redirects elsewhere, and a failed last one is
-  reported; a boot that throws destroys what it made.
-- On a phone, a replace marks the navigation still queued, not the page already leaving; iOS's back without animation
-  reads it from the page that leaves. Neither has run on a device yet.
-
-## 0.3.2 and template 9.2.2
-
-Upgrading from 0.3.1: nothing to change; bump `ember-nativescript` to `^0.3.2`. Needed to run on ember-source 7.5.
-
-- **Routing tree (preview, opt-in):** `ember-nativescript/routing` (with `/native`, `/web` and `/testing`): Ember's
-  router resolves, and a tree of stacks, tabs and modals keeps the pages, with each page's model on back, a
-  history-aware back on the web, and a back the router refuses putting the page back. Design and status in
-  `docs/design/routing.md`; the guide's Routing page shows it in a live showcase. Apps that don't import it don't
-  change, and `ember-nativescript/application` is unchanged.
 - With ember-source 7.5, every screen failed to draw with "into.replaceChildren is not a function": 7.5's
   `renderComponent` clears the element it renders into with `replaceChildren()`, which the native elements didn't
   have. They have it now. CI also runs the suite against the latest stable Ember, not only the oldest one supported,
@@ -68,7 +19,41 @@ Upgrading from 0.3.1: nothing to change; bump `ember-nativescript` to `^0.3.2`. 
   said what a frame's screens go into (`frameHost`); only the tests' adapter and the browser's did.
 - When the first screen fails to draw, `createNativeApp` logs the error itself. Under `ns run` only Ember's "While
   rendering" reached the terminal, and the app stayed on the dev session's card with no cause.
+- On the web, a back during a page's slide-in no longer leaves the page under it hidden.
 - Troubleshooting: the dev session's card that never goes away, and `Intl is not defined`.
+
+### Routing tree (preview, opt-in)
+
+`ember-nativescript/routing` (with `/native`, `/web` and `/testing`): Ember's router resolves, and a tree of
+stacks, tabs and modals keeps the pages, with each page's model on back, a history-aware back on the web, and a back
+the router refuses putting the page back. Design and status in `docs/design/routing.md`; the guide's Routing page
+shows it in a live showcase. Apps that don't import it don't change, and `ember-nativescript/application` is
+unchanged.
+
+- Links: the `link` modifier on any element and `<Link>` (a `stackLayout` that yields whether the router is there).
+  A tap navigates as React Navigation's `navigate`: a page the tree has below in a focused stack, or in another tab,
+  is gone back to with its models (no `model()` again; on the web, the browser's back). `push=true` always pushes on
+  the link's stack; `replace=true` is `replaceWith`. `@nav.navigate()` and `@nav.push()` from a page. On the web, a
+  link has `role="link"`, Enter, `aria-current` and opens in a new tab with Ctrl, ⌘, Shift or the middle button.
+- Error pages: a transition that fails into Ember's error substate (`templates/error.gts`, or one nearer the route)
+  shows that template, with the error as `@model`, as a page over the one it failed from, in the stack of the
+  substate's outlet. A back closes it, the next transition takes its place; on the web it has a history entry of its
+  own. Without an error template nothing changes.
+- Loading pages: a transition that enters Ember's loading substate (a slow `model()` with `templates/loading.gts`,
+  or one nearer the route) shows that template as a page at once; the transition's page takes its place without a
+  second slide. A back, an abort, a redirect, another transition or an error page takes it off. No history entry.
+- A back at the root of a tab other than the first goes to the first tab, as React Navigation's default: Android's
+  back button (before the Frame takes it) and `@nav.back()`, whose `canGoBack` says so. On the web it's the
+  browser's back when the entry before shows that tab. iOS's swipe still leaves the tabs' page.
+  `<Tabs @backBehavior='none' />` keeps the old behavior.
+- `@tabs` can add or remove tabs after render: the other tabs keep their stacks, and when the shown tab goes, the
+  first tab takes over (on the web, the browser's back when the entry before is that tab's page).
+- Changing a tab's title or icon in `@tabs` keeps the tabs and each tab's stack. Tabs are keyed by route.
+- Slide direction on the web: a browser forward slides its page in as a push; a back slides as a pop, also of several
+  pages, and a page the stack no longer had comes in from the left (NativeScript's `slideRight` transition, which
+  the web host now follows in `show` and `replace`). Each history entry records its depth.
+
+None of it has run on a device yet: the guide's Routing page lists what only a device can tell.
 
 ## 0.3.1 and template 9.2.1
 
