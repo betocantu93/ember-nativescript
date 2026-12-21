@@ -210,6 +210,11 @@ message. The fetch counter only moves for the message.
 The tab bar is `templates/main.gts` above: `<Tabs>` with three routes. A tap on a tab goes back to the page that tab
 was showing, with its model; a tab's first visit goes to its route.
 
+A back at the root of a tab other than the first goes to the first tab, as React Navigation's default
+`backBehavior: 'firstRoute'`: Android's back button and a page's `@nav.back()` do it (on the web, through the
+browser's history when the entry before is that tab). iOS has no back button, and its swipe is the Frame's own: it
+leaves the tabs' page. `<Tabs @backBehavior='none' />` leaves the tabs' page from any tab.
+
 ### A deep link into a nested stack, and back at each level
 
 `/projects/3/board/cards/9` is four levels deep: the root stack, the Projects tab's stack, project 3's Board tab's
@@ -235,7 +240,8 @@ const TABS: TabSpec[] = [
 
 Filter project 3's board by **Doing**, then open **Design system** under "Related projects": project 4 opens over
 project 3, with its own Board and Files tabs and their stacks. Open a file in project 4's Files tab, then go back
-twice: project 4 leaves, and project 3 is as you left it, filter included. The tree in the inspector shows both
+three times: the file, then project 4's first tab (Board), then project 4 leaves, and project 3 is as you left it,
+filter included. The tree in the inspector shows both
 projects, each with its tabs.
 
 <ShowcaseFrame url="/projects/3/board" />
@@ -353,7 +359,7 @@ go back to shows at once, with the model it had.
   `tests/routing-*.test.ts`, including `tests/routing-showcase.test.ts`, which runs this app's cases.
   `pnpm try:ember <version>` runs the suite against another ember-source; it passes on 7.4.2 (the minimum) and the
   7.5 beta.
-- **In Chromium**: `scripts/routing-showcase-check.mjs` taps through every case above (59 checks), against the dev
+- **In Chromium**: `scripts/routing-showcase-check.mjs` taps through every case above (67 checks), against the dev
   server or the built showcase on a static server.
 - `tests/routing-ember-contract.test.ts` names each thing the tree relies on in Ember's router, so a change there
   fails a test instead of an app.
@@ -365,7 +371,6 @@ go back to shows at once, with the model it had.
 - Provisional loading pages: while a slow `model()` runs, the page you're on stays, with no sign of loading (the
   inspector shows the read in flight).
 - `<Link>` and an active-link state; error pages (a failed transition stays on the page).
-- Tabs' back: at a tab's root, the system's back leaves the tabs' page instead of going to the first tab.
 - Rapid transitions in the same tick may share one history entry.
 - `@tabs` changing after render; slide direction on the browser's back and forward.
   :::

@@ -245,6 +245,11 @@ export const AppTemplate: TOC<Page<Item>> = <template>
   <Tabs @tabs={{TABS}} />
 </template>;
 
+export const NoBackAppTemplate: TOC<Page<Item>> = <template>
+  <actionBar title='App' />
+  <Tabs @tabs={{TABS}} @backBehavior='none' />
+</template>;
+
 export class ReactiveAppTemplate extends Component<{ Args: Page<Item>['Args'] }> {
   @service declare store: Store;
 

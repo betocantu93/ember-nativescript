@@ -9,4 +9,4 @@ export { type TabSpec, default as Tabs } from '../../components/routing/Tabs.gts
 export { EntryNavigation, NavigationController } from './controller.ts';
 export { browserHistory, FakeHistory, hashHistory, type HistoryPort, type TreeHistoryState } from './history.ts';
 export { startTreeApp, type TreeApp, type TreeApplicationOptions } from './start.ts';
-export type { EntrySnap, NavSnap, StackSnap, TabsSnap, TreeEntry } from './tree.ts';
+export type { EntrySnap, NavSnap, StackSnap, TabsBackBehavior, TabsSnap, TreeEntry } from './tree.ts';

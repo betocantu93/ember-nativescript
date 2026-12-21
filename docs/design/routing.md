@@ -119,8 +119,9 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
 1. The tree: stacks, tabs, nesting to any depth, modals, native pops, history and reload. **Done in the spike.**
 2. Provisional loading pages: on a slow transition, push a loading page at once, fill it on `routeDidChange`, take it
    off on abort or redirect. **Not done.**
-3. `<Link>` with the tree's semantics (navigate vs push), tabs' back behavior, error substate pages, transitions'
-   direction on the web. **Not done.**
+3. `<Link>` with the tree's semantics (navigate vs push), tabs' back behavior (**done**: a back at the root of a tab
+   other than the first goes to the first tab), error substate pages, transitions' direction on the web. **Not
+   done.**
 
 ## Amendments
 
@@ -199,8 +200,8 @@ Building it found, and fixed:
 ### Not done
 
 - Provisional loading pages (phase 2).
-- `<Link>`, tabs' back behavior (back at a tab's root leaves the tabs' page instead of going to the first tab), error
-  substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser back/forward.
+- `<Link>`, error substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser
+  back/forward.
 - Adding or removing tabs in `@tabs` after render (title and icon updates keep the existing tab stacks intact).
 
 ### Only a device can tell

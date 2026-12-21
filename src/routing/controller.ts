@@ -41,7 +41,9 @@ import {
 import { type HistoryPort, isTreeState, type TreeHistoryState } from './history.ts';
 import {
   activeStack,
-  backTarget,
+  type BackAction,
+  backAction,
+  backActionFrom,
   diffStack,
   entriesIn,
   entryFromSnap,
@@ -57,6 +59,7 @@ import {
   replaceTop,
   snapshot,
   StackNav,
+  type TabsBackBehavior,
   TabsNav,
   TreeEntry,
 } from './tree.ts';
@@ -85,6 +88,16 @@ interface TabsBinding {
   hosts: FrameHost[];
 }
 
+export interface TabsOptions {
+  backBehavior?: TabsBackBehavior;
+}
+
+/** What `<Tabs>` holds of the tabs it attached. */
+export interface TabsHandle {
+  update(options: TabsOptions): void;
+  detach(): void;
+}
+
 const controllers = new WeakMap<NativeDocument, NavigationController>();
 
 /** How many keys of the entries before it a history entry keeps. */
@@ -111,10 +124,13 @@ export class EntryNavigation {
 
   /** Whether a back from this page has somewhere to go. */
   get canGoBack(): boolean {
-    return this.controller.stackToPop(this.entry) !== undefined;
+    return backActionFrom(this.entry) !== undefined;
   }
 
-  /** Leaves this page, as the system's back would; at the root of its stack, leaves the stack's page. */
+  /**
+   * Leaves this page, as the system's back would; at the root of its stack, leaves the stack's page, or, at the root of
+   * a tab other than the first, goes to the first tab.
+   */
   back = (): void => {
     this.controller.backFrom(this.entry);
   };
@@ -548,7 +564,7 @@ export class NavigationController {
   }
 
   /** A `<Tabs />` rendered in an entry's page, with a frame per tab, in the order of `routes`. */
-  attachTabs(element: NativeElement, routes: string[]): () => void {
+  attachTabs(element: NativeElement, routes: string[], options: TabsOptions = {}): TabsHandle {
     const { entry, page } = this.#owning(element);
     const frames = element.childNodes
       .filter((node): node is NativeElement => (node as NativeElement).localName === 'tabViewItem')
@@ -557,6 +573,7 @@ export class NavigationController {
       throw new Error('[ember-nativescript] <Tabs> needs a <tabViewItem> with a <frame> for each tab.');
     }
     const tabs = new TabsNav(entry, routes);
+    tabs.backBehavior = options.backBehavior ?? 'firstTab';
     const hosts = frames.map((frame) => this.#frameHost(frame));
     routes.forEach((route, index) => this.#hosts.set(tabs.branch(route), hosts[index]!));
     this.#tabs.set(tabs, { element, hosts });
@@ -570,9 +587,14 @@ export class NavigationController {
     };
     element.addEventListener('selectedIndexChange', onSelected);
     const detach = this.#attach(entry, page, tabs);
-    return () => {
-      element.removeEventListener('selectedIndexChange', onSelected);
-      detach();
+    return {
+      update(next) {
+        tabs.backBehavior = next.backBehavior ?? 'firstTab';
+      },
+      detach() {
+        element.removeEventListener('selectedIndexChange', onSelected);
+        detach();
+      },
     };
   }
 
@@ -656,20 +678,44 @@ export class NavigationController {
     return undefined;
   }
 
-  /** The system's back: the innermost focused stack with somewhere to go back to. */
+  /**
+   * A back from the focused page: the innermost focused stack with somewhere to go back to pops, or, at the root of a
+   * tab other than the first, the first tab shows.
+   */
   back(): boolean {
-    const stack = backTarget(this.root);
-    if (!stack) return false;
-    this.#back(stack);
-    return true;
+    return this.#do(backAction(this.root));
   }
 
   /** `@nav.back()` of a page. */
   backFrom(entry: TreeEntry): boolean {
-    const stack = this.stackToPop(entry);
-    if (!stack) return false;
-    this.#back(stack);
+    return this.#do(backActionFrom(entry));
+  }
+
+  /**
+   * Android's back button, before NativeScript's Frame takes it: goes to the first tab when the focused page is at the
+   * root of another tab. Anything else is the Frame's own back (true when this took it).
+   */
+  tabBack(): boolean {
+    const action = backAction(this.root);
+    return action?.kind === 'tab' && this.#do(action);
+  }
+
+  #do(action: BackAction | undefined): boolean {
+    if (!action) return false;
+    if (action.kind === 'pop') this.#back(action.stack);
+    else this.#backToTab(action.tabs, action.route);
     return true;
+  }
+
+  // A back to the first tab. On the web, the browser's back when the entry before this one shows that tab's page.
+  #backToTab(tabs: TabsNav, route: string): void {
+    const target = tabs.branch(route).top;
+    const state = this.history?.state;
+    if (target && isTreeState(state) && trailOf(state).at(-1) === focusedKeyOf(target)) {
+      this.history!.go(-1);
+      return;
+    }
+    this.#tabTapped(tabs, route);
   }
 
   // On the web, a back is the browser's when an entry before this one in history shows the page the pop shows, and the

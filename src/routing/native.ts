@@ -12,8 +12,30 @@ export function createNativeTreeApplication(options: Omit<TreeApplicationOptions
   const document = createDocument(new NativeScriptAdapter());
   const frame = new Frame();
   Application.run({ create: () => frame });
-  return startTreeApp(document, new FrameNavigationHost(frame) as FrameHost, options).catch((error: unknown) => {
-    console.error('[ember-nativescript] The Ember Application failed to boot:', error);
-    throw error;
-  });
+  return startTreeApp(document, new FrameNavigationHost(frame) as FrameHost, options).then(
+    (app) => withTabBack(app),
+    (error: unknown) => {
+      console.error('[ember-nativescript] The Ember Application failed to boot:', error);
+      throw error;
+    },
+  );
+}
+
+// Android's back button goes to the first tab from the root of another tab, before the Frame takes it (which would
+// leave the tabs' page). iOS has no button; its swipe is the Frame's own.
+function withTabBack(app: TreeApp): TreeApp {
+  const android = Application.android;
+  if (!android) return app;
+  const onBack = (args: { cancel?: boolean }): void => {
+    if (app.controller.tabBack()) args.cancel = true;
+  };
+  android.on('activityBackPressed', onBack);
+  const destroy = app.destroy;
+  return {
+    ...app,
+    destroy() {
+      android.off('activityBackPressed', onBack);
+      destroy();
+    },
+  };
 }

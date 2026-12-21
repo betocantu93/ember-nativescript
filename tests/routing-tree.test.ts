@@ -11,7 +11,14 @@ import { createDocument } from '../src/render.ts';
 import { startTreeApp } from '../src/routing/start.ts';
 import { startTreeApplication, type TreeTestApp } from '../src/routing/testing.ts';
 import { focusedPath, type StackNav, type TabsNav, type TreeEntry } from '../src/routing/tree.ts';
-import { modules, OutletTemplate, ReactiveAppTemplate, store, TodosIndexRoute } from './routing-fixtures.gts';
+import {
+  modules,
+  NoBackAppTemplate,
+  OutletTemplate,
+  ReactiveAppTemplate,
+  store,
+  TodosIndexRoute,
+} from './routing-fixtures.gts';
 
 let app: TreeTestApp | undefined;
 afterEach(() => {
@@ -399,6 +406,64 @@ describe('the routing tree: tabs', () => {
     // The team tab is at its root, and so are the tabs: back leaves the tabs' page.
     expect(app!.router.currentURL).toBe('/');
     expect(app!.controller.root.entries).toHaveLength(1);
+  });
+
+  it("Android's back at the root of another tab goes to the first tab, with its stack, then leaves the tabs", async () => {
+    await start({ url: '/app/feed', platform: 'android' });
+    await app!.visit('/app/feed/posts/3');
+    await app!.selectTab('app.settings');
+    const tabs = tabsOf();
+
+    await app!.back();
+    expect(tabs.active).toBe('app.feed');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(0);
+    expect(app!.router.currentURL).toBe('/app/feed/posts/3');
+    expect(app!.find('#title').text).toBe('post 3');
+    expect(app!.controller.root.entries).toHaveLength(2);
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/app/feed');
+    await app!.back();
+    // At the first tab's root, back leaves the tabs' page.
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.controller.root.entries).toHaveLength(1);
+  });
+
+  it("Android's back opens the first tab at its own route when it was never shown", async () => {
+    await start({ url: '/app/settings', platform: 'android' });
+    await app!.back();
+    expect(tabsOf().active).toBe('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed');
+  });
+
+  it("iOS's swipe at the root of another tab leaves the tabs' page (the Frame's own back)", async () => {
+    await start({ url: '/app/feed' });
+    await app!.selectTab('app.settings');
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+  });
+
+  it('@nav.back() at the root of another tab goes to the first tab, and canGoBack says so', async () => {
+    await start({ url: '/app/settings', home: null });
+    const settings = app!.controller.navFor(app!.entry);
+    expect(settings.canGoBack).toBe(true);
+    settings.back();
+    await app!.settled();
+    expect(tabsOf().active).toBe('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed');
+    // The first tab's root, and the tabs' page is the root stack's only page: nowhere to go back to.
+    expect(app!.controller.navFor(app!.entry).canGoBack).toBe(false);
+  });
+
+  it("@backBehavior='none': a back at the root of another tab leaves the tabs' page", async () => {
+    await start({
+      url: '/app/feed',
+      platform: 'android',
+      modules: { ...modules, './templates/app.gts': { default: NoBackAppTemplate } },
+    });
+    await app!.selectTab('app.settings');
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
   });
 
   it('opens a tab for the first time at its own route', async () => {

@@ -110,10 +110,17 @@ export class StackNav {
   }
 }
 
+/**
+ * What a back at the root of a tab other than the first does: `firstTab` goes to the first tab (React Navigation's
+ * `backBehavior: 'firstRoute'`), `none` leaves the tabs' page.
+ */
+export type TabsBackBehavior = 'firstTab' | 'none';
+
 export class TabsNav {
   readonly kind = 'tabs';
   @tracked active: string;
   readonly branches = new Map<string, StackNav>();
+  backBehavior: TabsBackBehavior = 'firstTab';
 
   constructor(
     public owner: TreeEntry,
@@ -241,16 +248,48 @@ export function activeStack(nav: Nav | undefined): StackNav | undefined {
 
 /**
  * The stack a back pops: the innermost focused one with more than one entry. Back empties the innermost stack
- * first; at its root, it pops the entry around it, with all inside.
+ * first; at its root, it pops the entry around it, with all inside. It doesn't look at tabs: see `backAction`.
  */
 export function backTarget(root: StackNav): StackNav | undefined {
+  const action = backActionIn(focusedStacks(root), false);
+  return action?.kind === 'pop' ? action.stack : undefined;
+}
+
+/** What a back does: pop a stack, or, at the root of a tab other than the first, go to the first tab. */
+export type BackAction = { kind: 'pop'; stack: StackNav } | { kind: 'tab'; tabs: TabsNav; route: string };
+
+/**
+ * What the back of the focused page does: the innermost focused stack with more than one entry pops; a tab's stack at
+ * its root goes to the first tab (unless its tabs say `none`); at a stack's root, the stack around its page decides.
+ */
+export function backAction(root: StackNav): BackAction | undefined {
+  return backActionIn(focusedStacks(root), true);
+}
+
+/** The same, from an entry anywhere in the tree (a page's own `@nav.back()`): its stack, then the ones around it. */
+export function backActionFrom(entry: TreeEntry): BackAction | undefined {
   const stacks: StackNav[] = [];
-  let stack: StackNav | undefined = root;
-  while (stack) {
-    stacks.push(stack);
-    stack = activeStack(stack.top?.child);
+  for (let stack = entry.parent; stack; stack = (stack.owner ?? stack.tab?.tabs.owner)?.parent) stacks.unshift(stack);
+  return backActionIn(stacks, true);
+}
+
+/** The focused stacks, the root's first. */
+function focusedStacks(root: StackNav): StackNav[] {
+  const stacks: StackNav[] = [];
+  for (let stack: StackNav | undefined = root; stack; stack = activeStack(stack.top?.child)) stacks.push(stack);
+  return stacks;
+}
+
+// The stacks from the outermost in: the innermost decides first.
+function backActionIn(stacks: readonly StackNav[], tabs: boolean): BackAction | undefined {
+  for (const stack of [...stacks].reverse()) {
+    if (stack.entries.length > 1) return { kind: 'pop', stack };
+    const nav = stack.tab?.tabs;
+    if (tabs && nav && nav.backBehavior === 'firstTab' && nav.active !== nav.tabs[0]) {
+      return { kind: 'tab', tabs: nav, route: nav.tabs[0]! };
+    }
   }
-  return stacks.reverse().find((each) => each.entries.length > 1);
+  return undefined;
 }
 
 /** Each entry under `nav`, deepest first, for releasing them. */

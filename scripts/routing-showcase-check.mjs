@@ -248,7 +248,14 @@ try {
     await inspector(page, 'System back');
     s = await state(page);
     check(
-      'back twice: project 4 leaves, project 3 with its filter',
+      'back twice: at the Files tab’s root, project 4’s first tab',
+      [s.url, s.title],
+      ['/projects/4/board', '🎨 Design system'],
+    );
+    await inspector(page, 'System back');
+    s = await state(page);
+    check(
+      'back again: project 4 leaves, project 3 with its filter',
       [s.url, s.title],
       ['/projects/3/board?column=Doing', '🎤 EmberConf talk'],
     );

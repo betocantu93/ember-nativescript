@@ -4,6 +4,11 @@
 
 Routing tree (preview, `ember-nativescript/routing`):
 
+- A back at the root of a tab other than the first goes to the first tab, as React Navigation's default: Android's
+  back button (before the Frame takes it) and `@nav.back()`, whose `canGoBack` says so. On the web it's the
+  browser's back when the entry before shows that tab. iOS's swipe still leaves the tabs' page.
+  `<Tabs @backBehavior='none' />` keeps the old behavior.
+
 - Changing a tab's title or icon in `@tabs` keeps the tabs and each tab's stack; only adding or removing a tab attaches
   them again. Tabs are keyed by route.
 - Two transitions in the same tick each get their own history entry, and a back or forward the browser made is told

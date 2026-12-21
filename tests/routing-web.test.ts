@@ -186,6 +186,30 @@ describe('the routing tree on the web: history', () => {
     expect(app!.find('#title').text).toBe('post 1');
   });
 
+  it("a page's @nav.back() at another tab's root goes back in history when the entry before is the first tab", async () => {
+    const history = new FakeHistory('/app/feed');
+    await start(history);
+    await app!.selectTab('app.settings');
+    const index = history.index;
+    app!.controller.navFor(app!.entry).back();
+    await Promise.resolve();
+    await app!.settled();
+    expect(app!.router.currentURL).toBe('/app/feed');
+    expect(history.index).toBe(index - 1);
+    expect((app!.controller.root.top!.child as TabsNav).active).toBe('app.feed');
+  });
+
+  it("a page's @nav.back() at another tab's root pushes the first tab when history has no entry of it", async () => {
+    const history = new FakeHistory('/app/settings');
+    await start(history, { home: null });
+    const index = history.index;
+    app!.controller.navFor(app!.entry).back();
+    await app!.settled();
+    expect(app!.router.currentURL).toBe('/app/feed');
+    expect(history.index).toBe(index + 1);
+    expect(history.url).toBe('/app/feed');
+  });
+
   it('reloads with tabs: the other tabs’ stacks come back as placeholders, and fill in when selected', async () => {
     const history = new FakeHistory('/app/feed');
     await start(history);
