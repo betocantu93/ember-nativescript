@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- With ember-source 7.5, every screen failed to draw with "into.replaceChildren is not a function": 7.5's
+  `renderComponent` clears the element it renders into with `replaceChildren()`, which the native elements didn't
+  have. They have it now. CI also runs the suite against the latest stable Ember, not only the oldest one supported,
+  the beta and the alpha.
 - On a phone, a screen with a `<tabView>` failed to draw with NativeScript's "TabViewItem must have a view": Glimmer
   puts an element in its parent before the element's children exist, so each `<tabViewItem>` reached the TabView
   before its content was in it. An item now goes into the TabView when its view does. The tests' views refuse a
