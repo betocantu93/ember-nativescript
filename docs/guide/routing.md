@@ -136,7 +136,7 @@ Each page is one **entry** of the tree, and gets that entry's own arguments, not
 | ------------- | -------------------------------------------------------------------------------- |
 | `@model`      | the model this entry was opened with. Project 3's board keeps project 3's.       |
 | `@query`      | this entry's query params, as strings.                                           |
-| `@nav`        | `back()` and `canGoBack` for this page, and `key`, the entry's key in the tree.  |
+| `@nav`        | `back()`, `canGoBack`, `navigate()` and `push()` (see Links), and `key`.         |
 | `@controller` | the route's controller, which Ember keeps one of per route (so prefer `@query`). |
 
 ```gts
@@ -221,6 +221,27 @@ export default class NewCardRoute extends Route {
     return new Draft(await this.store.project(project_id));
   }
 }
+```
+
+### Error pages
+
+A transition whose `model()` (or another hook) throws goes to Ember's error substate, as without the tree:
+`templates/error.gts`, or one nearer the route (`templates/main/projects/error.gts`), gets the error as `@model`. The
+tree shows it as a page over the one the transition failed from, at that page's URL, in the stack where that
+substate's route shows its pages (the root stack for `error`, a tab's stack for an error template inside the tab). A
+back closes it; the next transition puts its page in its place, so a back never shows it again. On the web it has a
+history entry of its own, and a reload there tries the page's URL again. Without an error template, the page stays
+and the error goes to the console, as before.
+
+```gts
+// src/templates/error.gts
+<template>
+  <actionBar title="Couldn't load" />
+  <stackLayout>
+    <label textWrap='true' text={{@model.message}} />
+    <button {{on 'tap' @nav.back}}>Back</button>
+  </stackLayout>
+</template>
 ```
 
 ## The cases
@@ -402,7 +423,6 @@ go back to shows at once, with the model it had.
 
 - Provisional loading pages: while a slow `model()` runs, the page you're on stays, with no sign of loading (the
   inspector shows the read in flight).
-- Error pages (a failed transition stays on the page).
 - Rapid transitions in the same tick may share one history entry.
 - Slide direction on the browser's back and forward.
   :::

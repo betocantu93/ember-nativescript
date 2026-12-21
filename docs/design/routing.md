@@ -121,8 +121,9 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
    off on abort or redirect. **Not done.**
 3. `<Link>` with the tree's semantics (**done**: `navigate` goes back to a page the tree has, with its models; `push`
    always pushes on the link's stack; `replace`), tabs' back behavior (**done**: a back at the root of a tab other
-   than the first goes to the first tab), `@tabs` changing after render (**done**), error substate pages, transitions'
-   direction on the web. **Not done.**
+   than the first goes to the first tab), `@tabs` changing after render (**done**), error substate pages (**done**: a
+   page over the one the transition failed from, in the stack of the substate's outlet), transitions' direction on the
+   web (**not done**).
 
 ## Amendments
 
@@ -149,10 +150,11 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 | `tests/routing-tree.test.ts`           |    44 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
 | `tests/routing-web.test.ts`            |    26 | the app with a FakeHistory: history, back/forward, reload, links           |
 | `tests/routing-link.test.ts`           |    13 | `link` and `<Link>`: navigate, push, replace, active, on the web           |
+| `tests/routing-error.test.ts`          |     9 | error substates as pages: where, back, the next page, history              |
 | `tests/routing-ember-contract.test.ts` |    13 | one test per Ember assumption                                              |
 | `tests/routing-showcase.test.ts`       |    11 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 195 tests in the main config, 128 of them the routing tree's, plus 3 in the
+Results per ember-source (the whole suite: 204 tests in the main config, 137 of them the routing tree's, plus 3 in the
 template config), with `pnpm try:ember <version>`:
 
 | ember-source  | Result   |
@@ -166,10 +168,10 @@ template config), with `pnpm try:ember <version>`:
 every render failed, routing or not. CI runs 7.4.0, the latest stable, the beta and the alpha in the `ember-versions`
 job (alpha allowed to fail).
 
-The browser check (`pnpm web:routing`, then `node scripts/routing-browser-check.mjs http://localhost:4401`) passes 21
-of 21 in Chromium: reload in a nested stack (focused page rendered, the ones under it placeholders that fill in on
+The browser check (`pnpm web:routing`, then `node scripts/routing-browser-check.mjs http://localhost:4401`) passes 23
+of 23 in Chromium: reload in a nested stack (focused page rendered, the ones under it placeholders that fill in on
 back), back and forward, a link from outside (one history entry per prefix, back walks up), a tab tap and back to the
-previous tab with its post, a reload in tabs, and links (role, `aria-current`, Ctrl+click to a new tab, Enter).
+previous tab with its post, a reload in tabs, links (role, `aria-current`, Ctrl+click to a new tab, Enter), and an error page that the browser's back closes.
 
 The showcase (`examples/routing-showcase`, `pnpm web:showcase`; the guide's `docs/guide/routing.md` embeds it) and its
 check (`node scripts/routing-showcase-check.mjs http://localhost:4411/`) pass 67 of 67 in Chromium, against the dev
@@ -202,8 +204,7 @@ Building it found, and fixed:
 ### Not done
 
 - Provisional loading pages (phase 2).
-- Error substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser
-  back/forward.
+- Slide direction on browser back/forward.
 
 ### Only a device can tell
 

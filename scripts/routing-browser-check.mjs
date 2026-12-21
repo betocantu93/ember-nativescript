@@ -160,6 +160,25 @@ try {
   await links.keyboard.press('Enter');
   s = await state(links);
   check('links: Enter follows it', [s.url, s.title, s.errors], ['/app/settings', 'Settings', []]);
+
+  // 5. An error page: a failed transition shows templates/error.gts over the page, and the browser's back closes it.
+  const failing = await browser.newPage();
+  await failing.goto(`${base}/todos/1`);
+  s = await state(failing);
+  await go(failing, '/failing');
+  s = await state(failing);
+  check(
+    'error page: over the page, at its URL',
+    [s.url, s.title, s.root],
+    ['/todos/1', 'The server is down', ['/', '/todos', '/todos/1', '/todos/1']],
+  );
+  await failing.goBack();
+  s = await state(failing);
+  check(
+    'error page: back closes it',
+    [s.url, s.title, s.root, s.errors],
+    ['/todos/1', 'todo 1', ['/', '/todos', '/todos/1'], []],
+  );
 } catch (error) {
   failed++;
   results.push(`FAIL ${error.stack ?? error}`);

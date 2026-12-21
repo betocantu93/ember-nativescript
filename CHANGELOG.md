@@ -4,6 +4,11 @@
 
 Routing tree (preview, `ember-nativescript/routing`):
 
+- Error pages: a transition that fails into Ember's error substate (`templates/error.gts`, or one nearer the route)
+  shows that template, with the error as `@model`, as a page over the one it failed from, in the stack of the
+  substate's outlet. A back closes it, the next transition takes its place; on the web it has a history entry of its
+  own. Without an error template nothing changes.
+
 - Links: the `link` modifier on any element and `<Link>` (a `stackLayout` that yields whether the router is there).
   A tap navigates as React Navigation's `navigate`: a page the tree has below in a focused stack, or in another tab,
   is gone back to with its models (no `model()` again; on the web, the browser's back). `push=true` always pushes on

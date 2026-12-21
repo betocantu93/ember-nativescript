@@ -128,6 +128,20 @@ export function queryOf(to: RouteInfo): Record<string, unknown> {
 /** Whether a route name is a loading or error substate, which the tree doesn't show as a page of its own. */
 export const isSubstate = (name: string): boolean => /(^|[._])(loading|error)$/.test(name);
 
+/** Whether a route name is an error substate: `error`, `todos.error`, `todos.todo_error`. */
+export const isErrorSubstate = (name: string): boolean => /(^|[._])error$/.test(name);
+
+/**
+ * The route in whose outlet Ember shows an error substate: `todos` for `todos.error` and `todos.todo_error`, the
+ * application (`''`) for `error` and `todos_error`.
+ */
+export function substateParent(name: string): string {
+  if (name.endsWith('.error')) return name.slice(0, -'.error'.length);
+  if (!name.endsWith('_error')) return '';
+  const base = name.slice(0, -'_error'.length);
+  return base.includes('.') ? base.slice(0, base.lastIndexOf('.')) : '';
+}
+
 export function lookupRoute(owner: ApplicationInstance, name: string): Route | undefined {
   return owner.lookup(`route:${name}`) as Route | undefined;
 }

@@ -28,12 +28,14 @@ import {
   chainOf,
   controllerOf,
   explainOutletError,
+  isErrorSubstate,
   isSubstate,
   keepModels,
   type Level,
   lookupTemplate,
   presentationOf,
   queryOf,
+  substateParent,
   templateNameOf,
   type TreeLocation,
   type UrlMethod,
@@ -232,6 +234,8 @@ export class NavigationController {
   #first = true;
   #reconcileSeq = 0;
   #historyWritten = false;
+  /** This reconcile put a page in an error page's place. */
+  #replacedError = false;
   /** Counts the router's transitions, so a follow knows when another one (a redirect) took over from it. */
   #transitions = 0;
   #work: Promise<unknown> = Promise.resolve();
@@ -266,6 +270,9 @@ export class NavigationController {
   // Router → tree ---------------------------------------------------------------------------------------------------
 
   onRouteWillChange = (transition: Transition): void => {
+    // A failed transition's error substate: Ember enters it in place, the URL unchanged.
+    const to = transition.to;
+    if (transition.isIntermediate && to && isErrorSubstate(to.name)) this.#errorSubstate(to.name);
     if (transition.isIntermediate || transition.isAborted) return;
     this.location.lastMethod = undefined;
     this.#transitions++;
@@ -298,7 +305,10 @@ export class NavigationController {
         pushIn: options?.pushIn,
       };
       this.#first = false;
+      this.#replacedError = false;
       this.#reconcileStack(this.root, chain, context);
+      if (this.#replacedError) context.method = 'replace';
+      this.#dropErrorPages();
       this.#commit(context);
     } catch (error) {
       this.#fail(error);
@@ -307,8 +317,13 @@ export class NavigationController {
 
   #reconcileStack(stack: StackNav, chain: Level[], context: Context): void {
     const { span, rest } = this.#span(chain);
-    const plan: ReturnType<typeof planStack> =
+    let plan: ReturnType<typeof planStack> =
       context.pushIn === stack ? { kind: 'push' } : planStack(stack, span, context.method);
+    // An error page isn't a page to go back to: the next page takes its place, and its history entry's.
+    if (plan.kind === 'push' && stack.top?.error) {
+      plan = { kind: 'replace' };
+      this.#replacedError = true;
+    }
     let entry: TreeEntry;
     if (plan.kind === 'keep') {
       entry = stack.top!;
@@ -872,6 +887,67 @@ export class NavigationController {
     return skipped.every((key) => leaving.has(key)) ? trail.length - at : 0;
   }
 
+  // Error pages ------------------------------------------------------------------------------------------------------
+
+  // Once Ember set the substate up (its controller's model is the error), its page goes over the focused one.
+  #errorSubstate(name: string): void {
+    queueMicrotask(() => {
+      if (this.router.currentRouteName !== name) return;
+      try {
+        this.#showError(name);
+      } catch (error) {
+        this.#fail(error);
+      }
+    });
+  }
+
+  #showError(name: string): void {
+    const model = (controllerOf(this.instance, name) as { model?: unknown } | undefined)?.model;
+    const stack = this.#stackForOutletOf(substateParent(name));
+    const entry = new TreeEntry({
+      levels: [{ name, params: {}, model }],
+      url: this.router.currentURL ?? '/',
+      error: true,
+    });
+    const animated = this.#animate && stack.entries.length > 0;
+    const replace = stack.top?.error === true;
+    if (replace) this.#replace(stack, entry, animated);
+    else this.#push(stack, entry, animated);
+    // On the web, a history entry of its own (the tree in it without the error page), so the browser's back closes it.
+    this.#writeHistory({
+      method: replace ? 'replace' : 'push',
+      query: {},
+      url: entry.url,
+      animated,
+      replaceHistory: false,
+      seq: this.#reconcileSeq,
+    });
+  }
+
+  // The deepest focused stack that shows `route`'s child routes: one whose layout is `route` or a route above it.
+  #stackForOutletOf(route: string): StackNav {
+    const stacks = focusedPath(this.root)
+      .map((entry) => entry.parent)
+      .filter((stack): stack is StackNav => stack !== undefined);
+    for (const stack of stacks.reverse()) {
+      const layout = (stack.owner ?? stack.tab?.tabs.owner)?.route;
+      if (!layout || route === layout || route.startsWith(`${layout}.`)) return stack;
+    }
+    return this.root;
+  }
+
+  // Error pages that aren't the focused page any more (another tab, a page that took the place of the one under them)
+  // go: they aren't pages to come back to.
+  #dropErrorPages(): void {
+    const focused = focusedLeaf(this.root);
+    for (const entry of [...entriesIn(this.root)]) {
+      const stack = entry.parent;
+      if (!entry.error || entry === focused || !stack) continue;
+      const index = stack.entries.indexOf(entry);
+      if (index > 0) this.#pop(stack, index - 1, false);
+    }
+  }
+
   // Links ------------------------------------------------------------------------------------------------------------
 
   /** The URL a link goes to, as the router names it. */
@@ -980,9 +1056,12 @@ export class NavigationController {
    * URL when one of them is a placeholder, whose models aren't loaded.
    */
   #follow(options?: { fromPop?: boolean }): Promise<unknown> {
+    this.#dropErrorPages();
     const path = focusedPath(this.root);
     const leaf = path.at(-1);
     if (!leaf) return Promise.resolve();
+    // A tab whose first page is an error page: its URL again, a retry.
+    if (leaf.error) return this.#transition(leaf.url, options);
     const levels = path.flatMap((entry) => entry.levels);
     const dynamic = levels.filter((level) => level.paramNames?.length);
     const byModels =

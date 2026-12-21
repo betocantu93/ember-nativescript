@@ -53,6 +53,11 @@ export class TreeEntry {
   /** `placeholder`: known from a snapshot, its model not loaded; it shows the loading page until revealed. */
   @tracked status: EntryStatus;
   readonly modal: boolean;
+  /**
+   * An error substate's page (`templates/error.gts`, `templates/todos/error.gts`): shown over the page a transition
+   * failed from, at that page's URL, until a back or the next transition takes it off. Not in snapshots.
+   */
+  readonly error: boolean;
   /** The stack the entry is in. */
   parent: StackNav | undefined;
   /** The navigator the entry's page holds, once its `<Stack />` or `<Tabs />` rendered. */
@@ -67,6 +72,7 @@ export class TreeEntry {
     query?: Record<string, unknown>;
     status?: EntryStatus;
     modal?: boolean;
+    error?: boolean;
   }) {
     this.key = init.key ?? newKey();
     this.levels = init.levels;
@@ -74,6 +80,7 @@ export class TreeEntry {
     this.query = init.query ?? {};
     this.status = init.status ?? 'ready';
     this.modal = init.modal ?? false;
+    this.error = init.error ?? false;
   }
 
   get ready(): boolean {
@@ -348,7 +355,9 @@ export function snapshotEntry(entry: TreeEntry): EntrySnap {
 export function snapshot(nav: StackNav): StackSnap;
 export function snapshot(nav: Nav): NavSnap;
 export function snapshot(nav: Nav): NavSnap {
-  if (nav.kind === 'stack') return { kind: 'stack', entries: nav.entries.map(snapshotEntry) };
+  if (nav.kind === 'stack') {
+    return { kind: 'stack', entries: nav.entries.filter((entry) => !entry.error).map(snapshotEntry) };
+  }
   const branches: Record<string, StackSnap> = {};
   for (const [route, branch] of nav.branches) {
     if (branch.entries.length) branches[route] = snapshot(branch);

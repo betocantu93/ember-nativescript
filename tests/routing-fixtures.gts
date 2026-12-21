@@ -397,3 +397,12 @@ export const PostLinksTemplate: TOC<Page<Item>> = <template>
     <button id='push-post' {{on 'tap' (fn @nav.push 'app.feed.post' '5')}}>Post 5</button>
   </stackLayout>
 </template>;
+
+// Error substates (tests/routing-error.test.ts): the error is the page's @model, as in Ember.
+export const ErrorTemplate: TOC<{ Args: { model: Error; nav: EntryNavigation } }> = <template>
+  <actionBar title='Error' />
+  <stackLayout>
+    <label id='title' text={{@model.message}} />
+    <Back @nav={{@nav}} />
+  </stackLayout>
+</template>;
