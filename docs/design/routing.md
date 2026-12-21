@@ -143,25 +143,25 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 
 | File                                   | Tests | What                                                                       |
 | -------------------------------------- | ----: | -------------------------------------------------------------------------- |
-| `tests/routing-unit.test.ts`           |    18 | the pure tree: plans, pops, tabs, back targets, snapshots, diffs, prefixes |
-| `tests/routing-tree.test.ts`           |    26 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
-| `tests/routing-web.test.ts`            |    14 | the app with a FakeHistory: history, back/forward, reload, links           |
-| `tests/routing-ember-contract.test.ts` |    12 | one test per Ember assumption                                              |
-| `tests/routing-showcase.test.ts`       |     8 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
+| `tests/routing-unit.test.ts`           |    21 | the pure tree: plans, pops, tabs, back targets, snapshots, diffs, prefixes |
+| `tests/routing-tree.test.ts`           |    36 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
+| `tests/routing-web.test.ts`            |    23 | the app with a FakeHistory: history, back/forward, reload, links           |
+| `tests/routing-ember-contract.test.ts` |    13 | one test per Ember assumption                                              |
+| `tests/routing-showcase.test.ts`       |    11 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 145 tests in the main config, 78 of them the routing tree's, plus 3 in the
-template config), with `pnpm try:ember <version>`. With the showcase: 7.4.2 and 7.5.0-beta.4 pass all 145; the rows
-below are from before it, with 137:
+Results per ember-source (the whole suite: 171 tests in the main config, 104 of them the routing tree's, plus 3 in the
+template config), with `pnpm try:ember <version>`:
 
-| ember-source  | Result                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| 7.4.0         | all pass                                                                                     |
-| 7.4.2 (dev)   | all pass                                                                                     |
-| 7.5.0-beta.4  | all pass                                                                                     |
-| 7.6.0-alpha.6 | all pass, after a fix to the DOM shim: `renderComponent` now clears with `replaceChildren()` |
+| ember-source  | Result   |
+| ------------- | -------- |
+| 7.4.2 (dev)   | all pass |
+| 7.5.0         | all pass |
+| 7.6.0-beta.1  | all pass |
+| 7.6.0-alpha.7 | all pass |
 
-Before that fix, 7.6.0-alpha.6 failed 89 of 136 tests, routing or not: every render. CI runs the three versions in
-the `ember-versions` job (alpha allowed to fail).
+7.5 and later clear the element `renderComponent` renders into with `replaceChildren()`; before the DOM shim had it,
+every render failed, routing or not. CI runs 7.4.0, the latest stable, the beta and the alpha in the `ember-versions`
+job (alpha allowed to fail).
 
 The browser check (`pnpm web:routing`, then `node scripts/routing-browser-check.mjs http://localhost:4401`) passes 16
 of 16 in Chromium: reload in a nested stack (focused page rendered, the ones under it placeholders that fill in on

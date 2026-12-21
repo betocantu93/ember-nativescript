@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Routing tree (preview, `ember-nativescript/routing`):
+
+- Changing a tab's title or icon in `@tabs` keeps the tabs and each tab's stack; only adding or removing a tab attaches
+  them again. Tabs are keyed by route.
+- Two transitions in the same tick each get their own history entry, and a back or forward the browser made is told
+  apart by its transition, not by a flag another transition could see.
+- A page an animated back takes off stays rendered until NativeScript says it left (`navigatedFrom`), or a second, so
+  the pop animation doesn't show an empty page.
+- Kept models (a back that doesn't run `model()` again) go to the follow's own transition only: a concurrent one or a
+  redirect runs the route's `deserialize`, and overlapping follows put it back in any order.
+- A guard that refuses a follow while the router shows a loading substate puts back the page the router was on.
+- A link from outside stops walking its shorter URLs when one of them redirects elsewhere, and a failed last one is
+  reported; a boot that throws destroys what it made.
+- On a phone, a replace marks the navigation still queued, not the page already leaving; iOS's back without animation
+  reads it from the page that leaves. Neither has run on a device yet.
+
 ## 0.3.2 and template 9.2.2
 
 Upgrading from 0.3.1: nothing to change; bump `ember-nativescript` to `^0.3.2`. Needed to run on ember-source 7.5.
