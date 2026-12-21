@@ -70,6 +70,6 @@ ns create my-app --template ember-nativescript-template
 ```
 
 ::: warning Early
-ember-nativescript is at 0.3. It runs on iOS, on the simulator and on an iPhone. Android and release builds haven't
+ember-nativescript is at 0.4. It runs on iOS, on the simulator and on an iPhone. Android and release builds haven't
 run yet. See [Status and known gaps](/guide/status).
 :::
