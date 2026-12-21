@@ -782,56 +782,51 @@ export class NavigationController {
     const leaf = focusedLeaf(this.root);
     if (!history || !leaf) return;
     const write = { key: leaf.key, url: context.url, tree: snapshot(this.root) };
+    // Nothing under way: a plain push or replace is written now, in this tick.
+    if (!this.#writing) {
+      const plan = this.#planWrite(write, context);
+      if (typeof plan === 'string') return this.#write(write, plan);
+    }
+    // A rewind is under way, or this write needs one: it waits its turn, and plans against history as it is then.
     const run = async (): Promise<void> => {
-      const current = isTreeState(history.state) ? history.state : undefined;
-      const firstWrite = !this.#historyWritten;
-      const same = current?.key === write.key && history.url === write.url;
-      if (firstWrite || context.replaceHistory || same) {
-        this.#write(write, 'replace');
-        return;
-      }
-      if (context.method !== 'replace') {
-        this.#write(write, 'push');
-        return;
-      }
-      // A replace that took pages off with it (the wizard the new card takes the place of): history goes back to the
-      // entry of the newest page still in the tree, and the new page is pushed after it (or replaces it when the
-      // target itself is that page), so neither back nor forward shows the pages that went.
-      const trail = current ? trailOf(current) : [];
-      const alive = keysInSnap(write.tree);
-      let gone = 0;
-      while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
-      if (gone === 0 || gone === trail.length) {
-        this.#write(write, 'replace');
-        return;
-      }
-      const expected = trail[trail.length - 1 - gone]!;
-      await this.#rewind(gone + 1);
+      const plan = this.#planWrite(write, context);
+      if (typeof plan === 'string') return this.#write(write, plan);
+      await this.#rewind(plan.rewind);
       const now = history.state;
       // Back where expected: push after it, unless the replace landed on that expected page itself.
-      const method = isTreeState(now) && now.key === expected && write.key !== expected ? 'push' : 'replace';
-      this.#write(write, method);
+      this.#write(
+        write,
+        isTreeState(now) && now.key === plan.expected && write.key !== plan.expected ? 'push' : 'replace',
+      );
     };
-
-    if (!this.#writing) {
-      const current = isTreeState(history.state) ? history.state : undefined;
-      const firstWrite = !this.#historyWritten;
-      const same = current?.key === write.key && history.url === write.url;
-      if (firstWrite || context.replaceHistory || same) return this.#write(write, 'replace');
-      if (context.method !== 'replace') return this.#write(write, 'push');
-      const trail = current ? trailOf(current) : [];
-      const alive = keysInSnap(write.tree);
-      let gone = 0;
-      while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
-      if (gone === 0 || gone === trail.length) return this.#write(write, 'replace');
-    }
-
     const writing = (this.#writing ?? Promise.resolve()).then(run);
     this.#writing = writing;
     this.#work = this.#work.then(() => writing);
     void writing.finally(() => {
       if (this.#writing === writing) this.#writing = undefined;
     });
+  }
+
+  /**
+   * How a write goes into history as it is now: a push, a replace, or, for a replace that took pages off with it (the
+   * wizard the new card takes the place of), a rewind to the entry of the newest page still in the tree first, so
+   * neither back nor forward shows the pages that went.
+   */
+  #planWrite(
+    write: { key: string; url: string; tree: NavSnap },
+    context: Context,
+  ): 'push' | 'replace' | { rewind: number; expected: string } {
+    const history = this.history!;
+    const current = isTreeState(history.state) ? history.state : undefined;
+    const same = current?.key === write.key && history.url === write.url;
+    if (!this.#historyWritten || context.replaceHistory || same) return 'replace';
+    if (context.method !== 'replace') return 'push';
+    const trail = current ? trailOf(current) : [];
+    const alive = keysInSnap(write.tree);
+    let gone = 0;
+    while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
+    if (gone === 0 || gone === trail.length) return 'replace';
+    return { rewind: gone + 1, expected: trail[trail.length - 1 - gone]! };
   }
 
   #write(write: { key: string; url: string; tree: NavSnap }, method: 'push' | 'replace'): void {
