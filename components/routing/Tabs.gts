@@ -5,12 +5,17 @@
 //
 // Tapping a tab takes the router to where that tab was, with its pages kept. A tab's route with no template of its own
 // is a stack of its child routes; with one, that template is the tab's first page (or a layout, to nest further).
+//
+// A back at the root of a tab other than the first goes to the first tab (Android's back button, `@nav.back()`);
+// `@backBehavior='none'` leaves the tabs' page instead. iOS's swipe is the Frame's own: it leaves the tabs' page.
 import type { TOC } from '@ember/component/template-only';
+import { capabilities, setModifierManager } from '@ember/modifier';
+import type { ModifierLike } from '@glint/template';
 import type { TabView } from '@nativescript/core';
 
 import type { NativeElement } from '../../src/dom.ts';
-import { modifier } from '../../src/modifier.ts';
-import { NavigationController } from '../../src/routing/controller.ts';
+import { NavigationController, type TabsHandle } from '../../src/routing/controller.ts';
+import type { TabsBackBehavior } from '../../src/routing/tree.ts';
 import type { NativeElementFor } from '../../types/glint.d.ts';
 
 export interface TabSpec {
@@ -20,17 +25,65 @@ export interface TabSpec {
   iconSource?: string;
 }
 
-const attach = modifier<[tabs: readonly TabSpec[]]>((element, [tabs]) => {
-  const native = element as unknown as NativeElement;
-  return NavigationController.for(native.ownerDocument).attachTabs(
-    native,
-    tabs.map((tab) => tab.route),
-  );
-});
+interface AttachState {
+  element: Element | null;
+  routes: string[];
+  handle: TabsHandle | undefined;
+}
 
-const Tabs: TOC<{ Args: { tabs: readonly TabSpec[] }; Element: NativeElementFor<'tabView', TabView> }> = <template>
-  <tabView ...attributes {{attach @tabs}}>
-    {{#each @tabs as |tab|}}
+interface AttachArgs {
+  positional: unknown[];
+  named: { backBehavior?: TabsBackBehavior };
+}
+
+const routesOf = (tabs: readonly TabSpec[]): string[] => tabs.map((tab) => tab.route);
+const sameRoutes = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((route, index) => route === b[index]);
+
+const attach = setModifierManager(
+  () => ({
+    capabilities: capabilities('3.22'),
+    createModifier: (): AttachState => ({ element: null, routes: [], handle: undefined }),
+    installModifier(state: AttachState, element: Element, args: AttachArgs) {
+      const [tabs] = args.positional as [readonly TabSpec[]];
+      const routes = routesOf(tabs);
+      state.element = element;
+      state.routes = routes;
+      const native = element as unknown as NativeElement;
+      state.handle = NavigationController.for(native.ownerDocument).attachTabs(native, routes, {
+        backBehavior: args.named.backBehavior,
+      });
+    },
+    updateModifier(state: AttachState, args: AttachArgs) {
+      const [tabs] = args.positional as [readonly TabSpec[]];
+      const nextRoutes = routesOf(tabs);
+      const options = { backBehavior: args.named.backBehavior };
+      // A tab's title or icon changed: only the options may have.
+      if (sameRoutes(state.routes, nextRoutes)) {
+        state.handle?.update(options);
+        return;
+      }
+      // Tabs that came or went: the others keep their stacks.
+      state.routes = nextRoutes;
+      state.handle?.update(options, nextRoutes);
+    },
+    destroyModifier(state: AttachState) {
+      state.handle?.detach();
+      state.handle = undefined;
+    },
+  }),
+  {},
+) as unknown as ModifierLike<{
+  Element: Element;
+  Args: { Positional: [tabs: readonly TabSpec[]]; Named: { backBehavior?: TabsBackBehavior } };
+}>;
+
+const Tabs: TOC<{
+  Args: { tabs: readonly TabSpec[]; backBehavior?: TabsBackBehavior };
+  Element: NativeElementFor<'tabView', TabView>;
+}> = <template>
+  <tabView ...attributes {{attach @tabs backBehavior=@backBehavior}}>
+    {{#each @tabs key='route' as |tab|}}
       <tabViewItem title={{tab.title}} iconSource={{tab.iconSource}}>
         <frame />
       </tabViewItem>

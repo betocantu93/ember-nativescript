@@ -104,8 +104,17 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
 - `app.visit(url, { isBrowser: false, shouldRender: false, location: '<name>' })`, the location looked up by name.
 - The custom location's `setURL` (push) and `replaceURL` (replace), queued before `routeDidChange` is sent.
 - `routeWillChange` then `routeDidChange`; a redirect sends `routeDidChange` only for where it lands.
-- Loading substates send `routeWillChange` with `isIntermediate` and never `routeDidChange`.
-- A handled error sends `routeDidChange` for the rolled-back transition (`isAborted`), with the URL unchanged: skipped.
+- Loading substates send `routeWillChange` with `isIntermediate` and never `routeDidChange`: the tree pushes a loading
+  page then. An aborted slow transition leaves `currentRouteName` on the loading substate, so the tree counts the
+  transitions under way instead of reading it.
+- A handled error sends `routeWillChange` with `isIntermediate` for the error substate, whose controller's `model` is
+  the error (the tree shows its page), then `routeDidChange` for the rolled-back transition (`isAborted`), with the URL
+  unchanged: skipped.
+- A substate shows in the outlet of the route above the one it's for (`items.item_error` in `items`'s), which the tree
+  reads as the stack its page goes in.
+- `routeWillChange` / `routeDidChange` through the router service's own `on`: not deprecated in 7.5 (the `Evented`
+  mixin is, RFC #1111), though the source says it will be. 7.5 also adds the Route Manager API (RFC #1169); the tree
+  uses classic routes through the public router service, and runs unchanged on 7.5.0, 7.6.0-beta.1 and 7.6.0-alpha.7.
 - `transitionTo` with a model object skips `model()` and runs `beforeModel`, `afterModel`, `redirect`,
   `setupController`.
 - RouteInfo: `name`, `localName`, `params`, `paramNames`, `queryParams`, `parent`, `attributes`. A route given a model
@@ -118,9 +127,14 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
 
 1. The tree: stacks, tabs, nesting to any depth, modals, native pops, history and reload. **Done in the spike.**
 2. Provisional loading pages: on a slow transition, push a loading page at once, fill it on `routeDidChange`, take it
-   off on abort or redirect. **Not done.**
-3. `<Link>` with the tree's semantics (navigate vs push), tabs' back behavior, error substate pages, transitions'
-   direction on the web. **Not done.**
+   off on abort or redirect. **Done**: Ember's loading substate (`routeWillChange` with `isIntermediate`) is the
+   signal; the transition's page replaces the loading page without animation.
+3. `<Link>` with the tree's semantics (**done**: `navigate` goes back to a page the tree has, with its models; `push`
+   always pushes on the link's stack; `replace`), tabs' back behavior (**done**: a back at the root of a tab other
+   than the first goes to the first tab), `@tabs` changing after render (**done**), error substate pages (**done**: a
+   page over the one the transition failed from, in the stack of the substate's outlet), transitions' direction on the
+   web (**done**: each history entry has its depth; a forward slides as a push, a back as a pop, a page the stack no
+   longer had comes in with `slideRight`).
 
 ## Amendments
 
@@ -143,33 +157,36 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 
 | File                                   | Tests | What                                                                       |
 | -------------------------------------- | ----: | -------------------------------------------------------------------------- |
-| `tests/routing-unit.test.ts`           |    18 | the pure tree: plans, pops, tabs, back targets, snapshots, diffs, prefixes |
-| `tests/routing-tree.test.ts`           |    26 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
-| `tests/routing-web.test.ts`            |    14 | the app with a FakeHistory: history, back/forward, reload, links           |
-| `tests/routing-ember-contract.test.ts` |    12 | one test per Ember assumption                                              |
-| `tests/routing-showcase.test.ts`       |     8 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
+| `tests/routing-unit.test.ts`           |    21 | the pure tree: plans, pops, tabs, back targets, snapshots, diffs, prefixes |
+| `tests/routing-tree.test.ts`           |    44 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
+| `tests/routing-web.test.ts`            |    30 | the app with a FakeHistory: history, back/forward, reload, links           |
+| `tests/routing-link.test.ts`           |    13 | `link` and `<Link>`: navigate, push, replace, active, on the web           |
+| `tests/routing-error.test.ts`          |     9 | error substates as pages: where, back, the next page, history              |
+| `tests/routing-loading.test.ts`        |    10 | loading pages: filled, replaced, aborted, back, error, modal, history      |
+| `tests/routing-ember-contract.test.ts` |    14 | one test per Ember assumption                                              |
+| `tests/routing-showcase.test.ts`       |    11 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 145 tests in the main config, 78 of them the routing tree's, plus 3 in the
-template config), with `pnpm try:ember <version>`. With the showcase: 7.4.2 and 7.5.0-beta.4 pass all 145; the rows
-below are from before it, with 137:
+Results per ember-source (the whole suite: 219 tests in the main config, 152 of them the routing tree's, plus 3 in the
+template config), with `pnpm try:ember <version>`:
 
-| ember-source  | Result                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| 7.4.0         | all pass                                                                                     |
-| 7.4.2 (dev)   | all pass                                                                                     |
-| 7.5.0-beta.4  | all pass                                                                                     |
-| 7.6.0-alpha.6 | all pass, after a fix to the DOM shim: `renderComponent` now clears with `replaceChildren()` |
+| ember-source  | Result   |
+| ------------- | -------- |
+| 7.4.2 (dev)   | all pass |
+| 7.5.0         | all pass |
+| 7.6.0-beta.1  | all pass |
+| 7.6.0-alpha.7 | all pass |
 
-Before that fix, 7.6.0-alpha.6 failed 89 of 136 tests, routing or not: every render. CI runs the three versions in
-the `ember-versions` job (alpha allowed to fail).
+7.5 and later clear the element `renderComponent` renders into with `replaceChildren()`; before the DOM shim had it,
+every render failed, routing or not. CI runs 7.4.0, the latest stable, the beta and the alpha in the `ember-versions`
+job (alpha allowed to fail).
 
-The browser check (`pnpm web:routing`, then `node scripts/routing-browser-check.mjs http://localhost:4401`) passes 16
-of 16 in Chromium: reload in a nested stack (focused page rendered, the ones under it placeholders that fill in on
+The browser check (`pnpm web:routing`, then `node scripts/routing-browser-check.mjs http://localhost:4401`) passes 23
+of 23 in Chromium: reload in a nested stack (focused page rendered, the ones under it placeholders that fill in on
 back), back and forward, a link from outside (one history entry per prefix, back walks up), a tab tap and back to the
-previous tab with its post, and a reload in tabs.
+previous tab with its post, a reload in tabs, links (role, `aria-current`, Ctrl+click to a new tab, Enter), and an error page that the browser's back closes.
 
 The showcase (`examples/routing-showcase`, `pnpm web:showcase`; the guide's `docs/guide/routing.md` embeds it) and its
-check (`node scripts/routing-showcase-check.mjs http://localhost:4411/`) pass 66 of 66 in Chromium, against the dev
+check (`node scripts/routing-showcase-check.mjs http://localhost:4411/`) pass 67 of 67 in Chromium, against the dev
 server and against the build on a static server: a deep link four levels deep and back at each level, tabs keeping
 their stacks, two instances of the project layout, the same route twice, a modal wizard with its own stack replaced by
 the card it makes (and the browser's back and forward after it), a guard that retries after a login, reload in the
@@ -192,21 +209,23 @@ Building it found, and fixed:
 - `replaceWith` after a pop (a modal or a login closing) replaced the page under it; it now pushes once the focused
   page is off, and in another tab.
 - A tab's first transition wasn't awaited by `settled()`; a modal route's page was hidden on the web.
+- Concurrent `keepModels` calls, `@tabs` title/icon updates, rapid transitions sharing `history.state`, and
+  releasing an animated pop's page only once `navigatedFrom` fires are now handled and covered by tests (including
+  `keepModels` in `tests/routing-ember-contract.test.ts`).
 
 ### Not done
 
-- Provisional loading pages (phase 2).
-- `<Link>`, tabs' back behavior (back at a tab's root leaves the tabs' page instead of going to the first tab), error
-  substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser back/forward.
-- Rapid transitions: history entries are written once pages render, so two transitions in the same tick may share one.
-- `@tabs` changing after render.
+Nothing of the phases above. What remains is what only a device can tell.
 
 ### Only a device can tell
 
-- `FrameNavigationHost.replace`: marks the current `NavigationEntry` `backstackVisible: false`, then navigates. Not run.
-- `FrameNavigationHost.backTo`: `Frame.goBack(entry)`, with `animated` off on the entry when asked. Not run.
+- `FrameNavigationHost.replace`: marks the current (or latest queued forward) `NavigationEntry`
+  `backstackVisible: false`, then navigates. Not run.
+- `FrameNavigationHost.backTo`: `Frame.goBack(entry)`, with `animated` off on `currentEntry` when asked. Not run.
 - Nested Frames: pushing into a Frame inside a page that is not shown yet (NativeScript queues it until loaded), and
   which Frame Android's back button and iOS's swipe act on when stacks are nested (the tree assumes the innermost
   focused one, as NativeScript does).
-- A Page shown as a modal for modal routes, and the `selectedIndexChange` event of a real TabView on a tap.
-- Releasing a page's render as soon as the tree drops it, while the native pop animation may still show it.
+- A Page shown as a modal for modal routes (and one taking a page's place: `Frame.goBack()`, then the modal), and the
+  `selectedIndexChange` event of a real TabView on a tap, and as items come and go.
+- Android's `activityBackPressed` for a back to the first tab; the `slideRight` transition of a page a back brings
+  that the stack didn't have; a loading page filled by `replace` without animation.

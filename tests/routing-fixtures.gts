@@ -1,6 +1,7 @@
 // An app on the routing tree, for tests/routing-*.test.ts: stacks in stacks, tabs with stacks, a layout in a tab,
 // dynamic segments that count their fetches, a modal route, query params, a redirect, an abort, and a layout that
 // forgot its <Stack />.
+import Component from '@glimmer/component';
 import type { TOC } from '@ember/component/template-only';
 import { on } from '@ember/modifier';
 import { tracked } from '@glimmer/tracking';
@@ -11,6 +12,9 @@ import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
 import Service, { service } from '@ember/service';
 
+import { fn, hash } from '@ember/helper';
+
+import Link, { link } from '../components/routing/Link.gts';
 import Stack from '../components/routing/Stack.gts';
 import Tabs, { type TabSpec } from '../components/routing/Tabs.gts';
 import type { EntryNavigation } from '../src/routing/controller.ts';
@@ -64,6 +68,9 @@ export interface Item {
 /** The app's data: counts each fetch, by type, to check a back doesn't fetch again. */
 export class Store extends Service {
   fetches: Record<string, number> = {};
+  @tracked feedTitle = 'Feed';
+  /** Tabs ReactiveAppTemplate leaves out. */
+  @tracked hiddenTabs: string[] = [];
 
   find(type: string, id: string): Item {
     this.fetches[type] = (this.fetches[type] ?? 0) + 1;
@@ -243,6 +250,32 @@ export const AppTemplate: TOC<Page<Item>> = <template>
   <Tabs @tabs={{TABS}} />
 </template>;
 
+export const NoBackAppTemplate: TOC<Page<Item>> = <template>
+  <actionBar title='App' />
+  <Tabs @tabs={{TABS}} @backBehavior='none' />
+</template>;
+
+export class ReactiveAppTemplate extends Component<{ Args: Page<Item>['Args'] }> {
+  @service declare store: Store;
+
+  get tabs(): TabSpec[] {
+    const tabs = [
+      { route: 'app.feed', title: this.store.feedTitle },
+      { route: 'app.settings', title: 'Settings' },
+      { route: 'app.team', title: 'Team' },
+    ];
+    return tabs.filter((tab) => !this.store.hiddenTabs.includes(tab.route));
+  }
+
+  <template>
+    <actionBar title='App' />
+    <Tabs @tabs={{this.tabs}} />
+  </template>
+}
+
+export const OutletTemplate = <template>{{outlet}}</template>;
+export const DoubleStackTemplate = <template><Stack /><Stack /></template>;
+
 export const FeedTemplate: TOC<Page<Item>> = <template>
   <actionBar title='Feed' />
   <label id='title' text='Feed' />
@@ -334,3 +367,42 @@ export const modules = {
 
 export const store = (app: { owner: { lookup(name: string): unknown } }): Store =>
   app.owner.lookup('service:store') as Store;
+
+// Links (tests/routing-link.test.ts): a todo's page with a link of each kind.
+export const TodoLinksTemplate: TOC<Page<Item>> = <template>
+  <actionBar title={{@model.title}} />
+  <stackLayout>
+    <label id='title' text={{@model.title}} />
+    <button id='to-todos' {{link 'todos'}}>Todos</button>
+    <button id='to-home' {{link 'index'}}>Home</button>
+    <button id='to-next' {{link 'todos.todo' '2'}}>Todo 2</button>
+    <button id='push-same' {{link 'todos.todo' @model.id push=true}}>Again</button>
+    <button id='push-1' {{link 'todos.todo' '1' push=true}}>Todo 1, pushed</button>
+    <button id='replace-3' {{link 'todos.todo' '3' replace=true}}>Todo 3 instead</button>
+    <button id='tab-a' {{link 'todos.todo' @model.id query=(hash tab='a')}}>Tab a</button>
+    <Link id='self' @route='todos.todo' @model={{@model.id}} as |active|>
+      <label id='self-active' text={{if active 'active' 'inactive'}} />
+    </Link>
+  </stackLayout>
+</template>;
+
+// A post's page in the feed tab, with links into the other tabs.
+export const PostLinksTemplate: TOC<Page<Item>> = <template>
+  <actionBar title={{@model.title}} />
+  <stackLayout>
+    <label id='title' text={{@model.title}} />
+    <button id='to-settings' {{link 'app.settings'}}>Settings</button>
+    <button id='to-self' {{link 'app.feed.post' @model.id}}>This post</button>
+    <button id='to-member' {{link 'app.team.member' '9'}}>Member 9</button>
+    <button id='push-post' {{on 'tap' (fn @nav.push 'app.feed.post' '5')}}>Post 5</button>
+  </stackLayout>
+</template>;
+
+// Error substates (tests/routing-error.test.ts): the error is the page's @model, as in Ember.
+export const ErrorTemplate: TOC<{ Args: { model: Error; nav: EntryNavigation } }> = <template>
+  <actionBar title='Error' />
+  <stackLayout>
+    <label id='title' text={{@model.message}} />
+    <Back @nav={{@nav}} />
+  </stackLayout>
+</template>;

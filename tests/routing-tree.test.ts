@@ -1,12 +1,24 @@
 // The routing tree on a phone (no history), through the real router: tests/routing-fixtures.gts boots as an Ember
 // Application, and pages render into fake views and Frames.
+import Route from '@ember/routing/route';
+import { renderSettled } from '@ember/renderer';
 import type Transition from '@ember/routing/transition';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { FakeFrame, FakeView } from '../src/fake-adapter.ts';
+import { FakeAdapter, FakeFrame, type FakeView } from '../src/fake-adapter.ts';
+import type { FrameHost } from '../src/navigator.ts';
+import { createDocument } from '../src/render.ts';
+import { startTreeApp } from '../src/routing/start.ts';
 import { startTreeApplication, type TreeTestApp } from '../src/routing/testing.ts';
 import { focusedPath, type StackNav, type TabsNav, type TreeEntry } from '../src/routing/tree.ts';
-import { modules, store } from './routing-fixtures.gts';
+import {
+  modules,
+  NoBackAppTemplate,
+  OutletTemplate,
+  ReactiveAppTemplate,
+  store,
+  TodosIndexRoute,
+} from './routing-fixtures.gts';
 
 let app: TreeTestApp | undefined;
 afterEach(() => {
@@ -396,6 +408,64 @@ describe('the routing tree: tabs', () => {
     expect(app!.controller.root.entries).toHaveLength(1);
   });
 
+  it("Android's back at the root of another tab goes to the first tab, with its stack, then leaves the tabs", async () => {
+    await start({ url: '/app/feed', platform: 'android' });
+    await app!.visit('/app/feed/posts/3');
+    await app!.selectTab('app.settings');
+    const tabs = tabsOf();
+
+    await app!.back();
+    expect(tabs.active).toBe('app.feed');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(0);
+    expect(app!.router.currentURL).toBe('/app/feed/posts/3');
+    expect(app!.find('#title').text).toBe('post 3');
+    expect(app!.controller.root.entries).toHaveLength(2);
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/app/feed');
+    await app!.back();
+    // At the first tab's root, back leaves the tabs' page.
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.controller.root.entries).toHaveLength(1);
+  });
+
+  it("Android's back opens the first tab at its own route when it was never shown", async () => {
+    await start({ url: '/app/settings', platform: 'android' });
+    await app!.back();
+    expect(tabsOf().active).toBe('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed');
+  });
+
+  it("iOS's swipe at the root of another tab leaves the tabs' page (the Frame's own back)", async () => {
+    await start({ url: '/app/feed' });
+    await app!.selectTab('app.settings');
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+  });
+
+  it('@nav.back() at the root of another tab goes to the first tab, and canGoBack says so', async () => {
+    await start({ url: '/app/settings', home: null });
+    const settings = app!.controller.navFor(app!.entry);
+    expect(settings.canGoBack).toBe(true);
+    settings.back();
+    await app!.settled();
+    expect(tabsOf().active).toBe('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed');
+    // The first tab's root, and the tabs' page is the root stack's only page: nowhere to go back to.
+    expect(app!.controller.navFor(app!.entry).canGoBack).toBe(false);
+  });
+
+  it("@backBehavior='none': a back at the root of another tab leaves the tabs' page", async () => {
+    await start({
+      url: '/app/feed',
+      platform: 'android',
+      modules: { ...modules, './templates/app.gts': { default: NoBackAppTemplate } },
+    });
+    await app!.selectTab('app.settings');
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+  });
+
   it('opens a tab for the first time at its own route', async () => {
     await start({ url: '/app/feed' });
     await app!.selectTab('app.team');
@@ -410,5 +480,290 @@ describe('the routing tree: tabs', () => {
       '/app/team/9',
       '/app/team/9',
     ]);
+  });
+
+  it('keeps tabs and their stacks intact when @tabs updates a title', async () => {
+    await start({
+      url: '/app/feed',
+      modules: { ...modules, './templates/app.gts': { default: ReactiveAppTemplate } },
+    });
+    await app!.visit('/app/feed/posts/3');
+    const tabs = tabsOf();
+    const postEntry = tabs.branch('app.feed').top!;
+    const tabView = app!.controller.tabViewOf(tabs)!;
+
+    store(app!).feedTitle = 'Feed (4)';
+    await renderSettled();
+
+    expect(tabsOf()).toBe(tabs);
+    expect(tabs.branch('app.feed').top).toBe(postEntry);
+    expect(app!.find('#title').text).toBe('post 3');
+    const firstItem = tabView.childNodes[0] as unknown as { properties: Map<string, unknown> };
+    expect(firstItem.properties.get('title')).toBe('Feed (4)');
+  });
+
+  const reactive = { ...modules, './templates/app.gts': { default: ReactiveAppTemplate } };
+  const itemTitles = (tabs: TabsNav): unknown[] =>
+    app!.controller
+      .tabViewOf(tabs)!
+      .childNodes.map((item) => (item as unknown as { properties: Map<string, unknown> }).properties.get('title'));
+
+  it('adds a tab to @tabs after render, keeping the other tabs’ stacks', async () => {
+    await start({ url: '/', modules: reactive });
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.visit('/app/team/9');
+    await app!.visit('/app/feed/posts/3');
+    const tabs = tabsOf();
+    expect(tabs.tabs).toEqual(['app.feed', 'app.team']);
+    const post = tabs.branch('app.feed').top!;
+    const member = childStack(tabs.branch('app.team').top!).top!;
+
+    store(app!).hiddenTabs = [];
+    await app!.settled();
+
+    expect(tabsOf()).toBe(tabs);
+    expect(tabs.tabs).toEqual(['app.feed', 'app.settings', 'app.team']);
+    expect(itemTitles(tabs)).toEqual(['Feed', 'Settings', 'Team']);
+    expect(tabs.branch('app.feed').top).toBe(post);
+    expect(childStack(tabs.branch('app.team').top!).top).toBe(member);
+    expect(tabs.branch('app.settings').entries).toEqual([]);
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(0);
+
+    await app!.selectTab('app.settings');
+    expect(app!.router.currentURL).toBe('/app/settings');
+    expect(app!.find('#title').text).toBe('Settings');
+    await app!.selectTab('app.team');
+    expect(app!.router.currentURL).toBe('/app/team/9');
+    expect(app!.find('#title').text).toBe('member 9');
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('removes a tab that isn’t active: its pages are released, the selected tab stays', async () => {
+    await start({ url: '/app/settings', modules: reactive });
+    await app!.visit('/app/team/9');
+    const tabs = tabsOf();
+    const settings = tabs.branch('app.settings').top!;
+    expect(app!.controller.pageOf(settings)).toBeDefined();
+
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.settled();
+
+    expect(tabs.tabs).toEqual(['app.feed', 'app.team']);
+    expect(tabs.branches.has('app.settings')).toBe(false);
+    expect(app!.controller.pageOf(settings)).toBeUndefined();
+    expect(tabs.active).toBe('app.team');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(1);
+    expect(app!.router.currentURL).toBe('/app/team/9');
+
+    await app!.selectTab('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed');
+    await app!.selectTab('app.team');
+    expect(app!.find('#title').text).toBe('member 9');
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('removes the active tab: the first tab takes over, and the router goes where it was', async () => {
+    await start({ url: '/app/feed/posts/3', modules: reactive });
+    await app!.selectTab('app.settings');
+    const tabs = tabsOf();
+    const settings = tabs.branch('app.settings').top!;
+
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.settled();
+
+    expect(tabs.active).toBe('app.feed');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(0);
+    expect(app!.router.currentURL).toBe('/app/feed/posts/3');
+    expect(app!.find('#title').text).toBe('post 3');
+    expect(app!.controller.pageOf(settings)).toBeUndefined();
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('waits to revert a tab tap stopped by an async guard before settled() resolves', async () => {
+    class AsyncBlockedSettingsRoute extends Route {
+      async beforeModel(transition: Transition): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        transition.abort();
+      }
+    }
+    await start({
+      url: '/app/feed',
+      modules: { ...modules, './routes/app/settings.ts': { default: AsyncBlockedSettingsRoute } },
+    });
+    const tabs = tabsOf();
+    const tabView = app!.controller.tabViewOf(tabs)!;
+    (tabView.view as FakeView).notify('selectedIndexChange', { value: 1 });
+    await app!.settled();
+
+    expect(tabs.active).toBe('app.feed');
+    expect(tabView.properties.get('selectedIndex')).toBe(0);
+    expect(app!.router.currentURL).toBe('/app/feed');
+  });
+});
+
+describe('the routing tree: edge cases and concurrency', () => {
+  it('does not leave a non-dynamic route model frozen when a back follow redirects', async () => {
+    await start();
+    await app!.visit('/todos');
+    await app!.visit('/todos/1');
+    expect(store(app!).count('todos')).toBe(1);
+
+    let once = true;
+    const redirect = (transition: Transition): void => {
+      if (!once || transition.to?.name !== 'todos.index') return;
+      once = false;
+      app!.router.transitionTo('search');
+    };
+    app!.router.on('routeWillChange', redirect);
+    await app!.back();
+    await app!.settled();
+    app!.router.off('routeWillChange', redirect);
+
+    expect(app!.router.currentURL).toBe('/search');
+    await app!.visit('/todos');
+    expect(store(app!).count('todos')).toBe(2);
+  });
+
+  it('restores the page when an async guard triggers loading before aborting a native back', async () => {
+    let block = false;
+    class AsyncGuardTodosRoute extends TodosIndexRoute {
+      async beforeModel(transition: Transition): Promise<void> {
+        if (!block) return;
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        transition.abort();
+      }
+    }
+    await start({ modules: { ...modules, './routes/todos/index.ts': { default: AsyncGuardTodosRoute } } });
+    await app!.visit('/todos');
+    await app!.visit('/todos/1');
+    block = true;
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/todos/1');
+    expect(app!.urls).toEqual(['/', '/todos', '/todos/1']);
+    expect(app!.frame.stack).toHaveLength(3);
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('keeps the previous entry intact if replaceWith fails to render', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await start({ modules: { ...modules, './templates/search.gts': { default: OutletTemplate } } });
+    await app!.visit('/todos/1');
+    const previous = app!.entry;
+
+    await app!.replaceWith('/search');
+    expect(app!.controller.errors.join('\n')).toContain('{{outlet}}');
+    expect(app!.controller.root.top).toBe(previous);
+    expect(app!.controller.pageOf(previous)).toBeDefined();
+
+    await app!.back();
+    expect(app!.router.currentURL).toBe('/');
+    expect(app!.urls).toEqual(['/']);
+  });
+
+  it('targets a non-modal page in backTo when a modal sits in the stack', async () => {
+    await start();
+    await app!.visit('/compose');
+    await app!.visit('/todos/1');
+    await app!.visit('/todos/2');
+    const homeView = app!.frame.stack[0]!;
+    const spy = vi.spyOn(app!.frame, 'backTo');
+
+    await app!.visit('/compose');
+    expect(spy).toHaveBeenCalledWith(homeView, { animated: true });
+    expect(app!.controller.root.entries).toHaveLength(2);
+    expect(app!.controller.root.top!.modal).toBe(true);
+  });
+
+  it('defers destroying an animated popped page until navigatedFrom fires, and flushes on destroy', async () => {
+    class AsyncPopFrame extends FakeFrame {
+      pendingNavigatedFrom: Array<() => void> = [];
+      override back(): void {
+        if (this.stack.length < 2) return;
+        const leaving = this.stack.pop()!;
+        this.pendingNavigatedFrom.push(() => {
+          leaving.notify('navigatedFrom', { isBackNavigation: true });
+          this.top.notify('navigatedTo', { isBackNavigation: true });
+        });
+      }
+      flush(): void {
+        for (const fn of this.pendingNavigatedFrom.splice(0)) fn();
+      }
+    }
+
+    const buttonOf = (rootElement: { childNodes: unknown[] }): { listenerCount: number } => {
+      const stack: unknown[] = [...rootElement.childNodes];
+      while (stack.length) {
+        const node = stack.shift() as { localName?: string; childNodes?: unknown[]; listenerCount?: number };
+        if (node.localName === 'button') return node as { listenerCount: number };
+        if (node.childNodes) stack.push(...node.childNodes);
+      }
+      throw new Error('No button found');
+    };
+
+    const document = createDocument(new FakeAdapter('ios'));
+    const frame = new AsyncPopFrame();
+    const tree = await startTreeApp(document, frame as FrameHost<FakeView>, { modules });
+    try {
+      await Promise.resolve(tree.router.transitionTo('/todos/1'));
+      await tree.controller.settled();
+      const poppedEntry = tree.controller.root.top!;
+      const poppedRoot = tree.controller.pageOf(poppedEntry)!;
+      const poppedButton = buttonOf(poppedRoot.element);
+      expect(poppedButton.listenerCount).toBe(1);
+
+      tree.controller.back();
+      await tree.controller.settled();
+      // Detached from controller map, yet Glimmer listeners remain live while the pop animation runs.
+      expect(tree.controller.pageOf(poppedEntry)).toBeUndefined();
+      expect(poppedButton.listenerCount).toBe(1);
+
+      frame.flush();
+      await renderSettled();
+      expect(poppedButton.listenerCount).toBe(0);
+
+      // Mid-animation destroy() flushes pending release immediately.
+      await Promise.resolve(tree.router.transitionTo('/todos/2'));
+      await tree.controller.settled();
+      const secondRoot = tree.controller.pageOf(tree.controller.root.top!)!;
+      const secondButton = buttonOf(secondRoot.element);
+      expect(secondButton.listenerCount).toBe(1);
+      tree.controller.back();
+      await tree.controller.settled();
+      expect(secondButton.listenerCount).toBe(1);
+      tree.destroy();
+      await renderSettled();
+      expect(secondButton.listenerCount).toBe(0);
+    } finally {
+      tree.destroy();
+    }
+  });
+
+  it('captures errors thrown inside an attach microtask in controller.errors', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const adapter = new FakeAdapter('ios');
+    const origFrameHost = adapter.frameHost.bind(adapter);
+    adapter.frameHost = (view: FakeView): FrameHost<FakeView> | null => {
+      const inner = origFrameHost(view);
+      if (!inner) return null;
+      return {
+        show() {
+          throw new Error('boom in attach microtask');
+        },
+        back: () => inner.back(),
+        showModal: (v, opts) => inner.showModal(v, opts),
+        closeModal: (v, res) => inner.closeModal(v, res),
+      };
+    };
+    const document = createDocument(adapter);
+    const frame = new FakeFrame();
+    const tree = await startTreeApp(document, frame as FrameHost<FakeView>, { modules });
+    try {
+      await Promise.resolve(tree.router.transitionTo('/projects/3/tasks/5'));
+      await tree.controller.settled();
+      expect(tree.controller.errors).toContain('boom in attach microtask');
+    } finally {
+      tree.destroy();
+    }
   });
 });

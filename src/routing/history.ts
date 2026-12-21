@@ -19,6 +19,8 @@ export interface TreeHistoryState {
    * them again. A replace that took pages off (a wizard the new card replaced) goes back over their entries first.
    */
   trail?: string[];
+  /** How many entries the tree wrote before this one (a replace keeps its entry's): a popstate's direction. */
+  depth?: number;
 }
 
 export function isTreeState(value: unknown): value is TreeHistoryState {
@@ -35,6 +37,8 @@ export interface HistoryPort {
   push(state: TreeHistoryState, url: string): void;
   replace(state: TreeHistoryState, url: string): void;
   back(): void;
+  /** A URL as the address bar shows it, for a link's `href`: with the root URL, or in the hash. */
+  href?(url: string): string;
   /** Moves `delta` entries in history, as `history.go`: a popstate follows. */
   go(delta: number): void;
   /** Listens to the browser's back and forward. Returns the function that stops listening. */
@@ -52,6 +56,7 @@ export function browserHistory(rootURL = '/'): HistoryPort {
     get url() {
       return toApp(location.pathname) + location.search;
     },
+    href: (url) => root + url,
     push: (state, url) => history.pushState(state, '', root + url),
     replace: (state, url) => history.replaceState(state, '', root + url),
     back: () => history.back(),
@@ -77,6 +82,7 @@ export function hashHistory(): HistoryPort {
     get url() {
       return location.hash.replace(/^#/, '') || '/';
     },
+    href: (url) => `${page()}#${url}`,
     push: (state, url) => history.pushState(state, '', `${page()}#${url}`),
     replace: (state, url) => history.replaceState(state, '', `${page()}#${url}`),
     back: () => history.back(),

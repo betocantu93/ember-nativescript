@@ -74,7 +74,8 @@ export class WebFrameHost implements FrameHost<View> {
     emit(page, 'navigatingTo', { isBackNavigation: false });
 
     const finish = (): void => {
-      if (previous) {
+      // A back during the slide (a loading page taken off at once) showed the previous page again: it stays shown.
+      if (previous && this.#stack.at(-1)?.page !== previous.page) {
         previous.page.classList.remove('ns-current');
         previous.page.inert = true;
         emit(previous.page, 'navigatedFrom', { isBackNavigation: false });
@@ -84,21 +85,28 @@ export class WebFrameHost implements FrameHost<View> {
     };
 
     if (!options.animated || !previous || prefersLessMotion()) return finish();
-    slide(page, ['100%', '0%'], previous.page, ['0%', '-30%']).then(finish);
+    slideIn(page, previous.page, options).then(finish);
   }
 
-  /** Shows a page in place of the top one, which leaves at once. */
+  /**
+   * Shows a page in place of the top one, which leaves at once; with NativeScript's `slideRight` transition (a back the
+   * browser made to a page the stack didn't have), the old one slides out as a back's would.
+   */
   replace(page: View, options: ShowOptions): void {
     const previous = this.#stack.pop();
     this.#stack.push({ page, backstackVisible: options.backstackVisible });
     page.classList.add('ns-current');
     this.frame.append(page);
     emitLoaded(page);
-    if (previous) {
-      emit(previous.page, 'navigatedFrom', { isBackNavigation: false });
-      previous.page.remove();
-    }
-    emit(page, 'navigatedTo', { isBackNavigation: false });
+    const finish = (): void => {
+      if (previous) {
+        emit(previous.page, 'navigatedFrom', { isBackNavigation: false });
+        previous.page.remove();
+      }
+      emit(page, 'navigatedTo', { isBackNavigation: false });
+    };
+    if (!options.animated || !previous || !isBack(options) || prefersLessMotion()) return finish();
+    slideIn(page, previous.page, options).then(finish);
   }
 
   /** Back to `page`: the pages between it and the top one go at once, the top one slides out. */
@@ -250,15 +258,36 @@ function prefersLessMotion(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Whether a page comes in as a back would show it: NativeScript's `slideRight` transition. */
+const isBack = (options: ShowOptions): boolean =>
+  (options.transition as { name?: unknown } | undefined)?.name === 'slideRight';
+
+// A page coming in: from the right over the one on screen, or, as a back, from the left, the one on screen sliding out
+// to the right.
+function slideIn(page: View, previous: View, options: ShowOptions): Promise<unknown> {
+  return isBack(options)
+    ? slide(page, ['-30%', '0%'], previous, ['0%', '100%'], true)
+    : slide(page, ['100%', '0%'], previous, ['0%', '-30%']);
+}
+
 // The incoming page slides over the outgoing one, which moves a little the other way, as UINavigationController does.
-function slide(moving: View, movingX: [string, string], under: View, underX: [string, string]): Promise<unknown> {
+// `underOnTop` keeps the outgoing page over the incoming one while they move (a back).
+function slide(
+  moving: View,
+  movingX: [string, string],
+  under: View,
+  underX: [string, string],
+  underOnTop = false,
+): Promise<unknown> {
   const timing = { duration: DURATION, easing: EASE };
   const frames = ([from, to]: [string, string]) => [
     { transform: `translateX(${from})` },
     { transform: `translateX(${to})` },
   ];
-  return Promise.all([
-    moving.animate(frames(movingX), timing).finished,
-    under.animate(frames(underX), timing).finished,
-  ]).catch(() => undefined);
+  if (underOnTop) under.style.zIndex = '1';
+  return Promise.all([moving.animate(frames(movingX), timing).finished, under.animate(frames(underX), timing).finished])
+    .catch(() => undefined)
+    .finally(() => {
+      if (underOnTop) under.style.zIndex = '';
+    });
 }

@@ -9,7 +9,7 @@ show the same pages.
 ::: warning A spike
 This is on the `spike/routing-tree` branch, not released. The API may change. Everything below runs in a browser
 through the web adapter, and in Node's tests; **nothing has run on a phone yet** (see
-[what isn't done](#not-done-and-what-only-a-device-can-tell)). The [design study](https://github.com/betocantu93/ember-nativescript/blob/spike/routing-tree/docs/design/routing.md)
+[what only a device can tell](#what-only-a-device-can-tell)). The [design study](https://github.com/betocantu93/ember-nativescript/blob/spike/routing-tree/docs/design/routing.md)
 has the reasoning.
 :::
 
@@ -136,7 +136,7 @@ Each page is one **entry** of the tree, and gets that entry's own arguments, not
 | ------------- | -------------------------------------------------------------------------------- |
 | `@model`      | the model this entry was opened with. Project 3's board keeps project 3's.       |
 | `@query`      | this entry's query params, as strings.                                           |
-| `@nav`        | `back()` and `canGoBack` for this page, and `key`, the entry's key in the tree.  |
+| `@nav`        | `back()`, `canGoBack`, `navigate()` and `push()` (see Links), and `key`.         |
 | `@controller` | the route's controller, which Ember keeps one of per route (so prefer `@query`). |
 
 ```gts
@@ -151,6 +151,34 @@ const Back: TOC<{ Args: { nav: EntryNavigation; text?: string } }> = <template>
 Going somewhere is the router's: `router.transitionTo('main.projects.project', '4')`, `replaceWith`, query params.
 The tree then shows the destination: a page in a stack below the top is popped back to, a new one is pushed (or, for
 `replaceWith`, put in the top one's place), and a page in another tab selects that tab.
+
+### Links
+
+The `link` modifier makes any element a link; `<Link>` is a `stackLayout` around its content, which gets whether the
+router is there (and has the `active` class then):
+
+```gts
+import { Link, link } from 'ember-nativescript/routing';
+
+<template>
+  <gridLayout {{link 'main.projects.project' @model.id}}> … </gridLayout>
+  <button {{link 'main.inbox.message' message.id push=true}}>Open again</button>
+  <Link @route='main.settings' as |active|>
+    <label text={{if active 'Settings (here)' 'Settings'}} />
+  </Link>
+</template>
+```
+
+A tap **navigates**, as React Navigation's `navigate`: when a page below in a focused stack shows the route, or another
+tab's page does, the tree goes back to it, as a back would, with its models: no `model()` runs again, and on the web
+it's the browser's back (over the entries of the pages it takes off). Otherwise the router goes there, as with
+`transitionTo`. `push=true` (`@push`) puts a new page on the stack of the link's page even when one there shows the
+route, also the page itself; `replace=true` (`@replace`) is `replaceWith`. `query=(hash …)` (`@query`) sets query
+params. From a page, `@nav.navigate('route', id)` and `@nav.push('route', id)` do the same.
+
+On the web a link has `role="link"`, takes the keyboard's focus and Enter, has `aria-current="page"` when the router
+is there, and a click with Ctrl, ⌘ or Shift, or the middle button, opens its URL in a new tab. It isn't an `<a>`, so
+the browser's link menu doesn't show.
 
 ### Back
 
@@ -170,7 +198,9 @@ The tree then shows the destination: a page in a stack below the top is popped b
 
 - Each page has its URL; the address bar shows the focused page's.
 - On the web, each history entry's `history.state` holds the **whole tree** (routes, params, query params, keys; no
-  models). Back and forward restore it: pages with the same keys stay as they are, missing ones come back.
+  models). Back and forward restore it: pages with the same keys stay as they are, missing ones come back. A forward
+  slides its page in as a push; a back slides as a pop, and a page the stack no longer had comes in from the left
+  (NativeScript's `slideRight`).
 - A **reload** renders only the focused page; the pages under it come back as **placeholders** (the `loading`
   template) and load their model when a back shows them.
 - A **link from outside** (no state) opens over `/` and the shorter URLs the router knows, each in the stack it belongs
@@ -195,6 +225,38 @@ export default class NewCardRoute extends Route {
 }
 ```
 
+### Loading pages
+
+When a transition's `model()` takes time and the app has a loading template for it (`templates/loading.gts`, or one
+nearer the route), Ember enters its loading substate, and the tree shows that template as a page at once, sliding in
+over the page you're on. When the transition is done, its page takes the loading page's place without a second slide
+(a modal opens over the page under it). A back from the loading page stops the transition; an abort takes the page
+off; a redirect's page, another transition's page or an error page takes its place. A loading page has no history
+entry and isn't in snapshots. Without a loading template, the page you're on stays until the transition is done.
+
+The same template shows the pages a reload restores under the focused one until a back reveals them.
+
+### Error pages
+
+A transition whose `model()` (or another hook) throws goes to Ember's error substate, as without the tree:
+`templates/error.gts`, or one nearer the route (`templates/main/projects/error.gts`), gets the error as `@model`. The
+tree shows it as a page over the one the transition failed from, at that page's URL, in the stack where that
+substate's route shows its pages (the root stack for `error`, a tab's stack for an error template inside the tab). A
+back closes it; the next transition puts its page in its place, so a back never shows it again. On the web it has a
+history entry of its own, and a reload there tries the page's URL again. Without an error template, the page stays
+and the error goes to the console, as before.
+
+```gts
+// src/templates/error.gts
+<template>
+  <actionBar title="Couldn't load" />
+  <stackLayout>
+    <label textWrap='true' text={{@model.message}} />
+    <button {{on 'tap' @nav.back}}>Back</button>
+  </stackLayout>
+</template>
+```
+
 ## The cases
 
 Each frame opens the showcase at the case's URL, as a link from outside would. The inspector's tree marks the focused
@@ -209,6 +271,15 @@ message. The fetch counter only moves for the message.
 
 The tab bar is `templates/main.gts` above: `<Tabs>` with three routes. A tap on a tab goes back to the page that tab
 was showing, with its model; a tab's first visit goes to its route.
+
+A back at the root of a tab other than the first goes to the first tab, as React Navigation's default
+`backBehavior: 'firstRoute'`: Android's back button and a page's `@nav.back()` do it (on the web, through the
+browser's history when the entry before is that tab). iOS has no back button, and its swipe is the Frame's own: it
+leaves the tabs' page. `<Tabs @backBehavior='none' />` leaves the tabs' page from any tab.
+
+`@tabs` can change after render (a tab only signed-in people see): the other tabs keep their stacks, a new tab starts
+empty, and a tab that goes releases its pages. When the shown tab goes, the first tab takes over, as a back to it would.
+The browser's history keeps that tab's entries, so its routes should redirect once it's gone.
 
 ### A deep link into a nested stack, and back at each level
 
@@ -235,7 +306,8 @@ const TABS: TabSpec[] = [
 
 Filter project 3's board by **Doing**, then open **Design system** under "Related projects": project 4 opens over
 project 3, with its own Board and Files tabs and their stacks. Open a file in project 4's Files tab, then go back
-twice: project 4 leaves, and project 3 is as you left it, filter included. The tree in the inspector shows both
+three times: the file, then project 4's first tab (Board), then project 4 leaves, and project 3 is as you left it,
+filter included. The tree in the inspector shows both
 projects, each with its tabs.
 
 <ShowcaseFrame url="/projects/3/board" />
@@ -351,28 +423,19 @@ go back to shows at once, with the model it had.
 
 - **In Node**, with the fake adapter, fake Frames and a FakeHistory, through the real Ember router:
   `tests/routing-*.test.ts`, including `tests/routing-showcase.test.ts`, which runs this app's cases.
-  `pnpm try:ember <version>` runs the suite against another ember-source; it passes on 7.4.2 (the minimum) and the
-  7.5 beta.
-- **In Chromium**: `scripts/routing-showcase-check.mjs` taps through every case above (59 checks), against the dev
+  `pnpm try:ember <version>` runs the suite against another ember-source; it passes on 7.4.2 (the minimum), 7.5.0,
+  7.6.0-beta.1 and 7.6.0-alpha.7.
+- **In Chromium**: `scripts/routing-showcase-check.mjs` taps through every case above (67 checks), against the dev
   server or the built showcase on a static server.
 - `tests/routing-ember-contract.test.ts` names each thing the tree relies on in Ember's router, so a change there
   fails a test instead of an app.
 
-## Not done, and what only a device can tell
-
-::: warning Not done
-
-- Provisional loading pages: while a slow `model()` runs, the page you're on stays, with no sign of loading (the
-  inspector shows the read in flight).
-- `<Link>` and an active-link state; error pages (a failed transition stays on the page).
-- Tabs' back: at a tab's root, the system's back leaves the tabs' page instead of going to the first tab.
-- Rapid transitions in the same tick may share one history entry.
-- `@tabs` changing after render; slide direction on the browser's back and forward.
-  :::
+## What only a device can tell
 
 ::: danger Only a device can tell
 Nothing above has run on a phone. Not verified: NativeScript Frames nested in tabs and in pushed pages (and which Frame
 Android's back and iOS's swipe act on), `Frame.goBack(entry)` for a back of several pages, replacing a page in a
-Frame's back stack, a Page with a Frame shown as a modal, a real TabView's `selectedIndexChange`, and releasing a page
-while its pop animation still shows it.
+Frame's back stack, a Page with a Frame shown as a modal (and a modal taking a page's place), a real TabView's
+`selectedIndexChange` (also as tabs come and go), Android's `activityBackPressed` for the first-tab back, loading pages
+filled without a second slide, and releasing a page while its pop animation still shows it.
 :::

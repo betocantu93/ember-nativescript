@@ -81,7 +81,11 @@ describe('the routing showcase', () => {
 
     await back();
     await back();
-    // The second back leaves project 4 (the entry before in history is its Board tab, so the tree pops it itself).
+    // The second back is at the root of project 4's Files tab: it goes to project 4's first tab, Board.
+    expect(app!.router.currentURL).toBe('/projects/4/board');
+    expect(tabsOf(four!).active).toBe('main.projects.project.board');
+    await back();
+    // The third leaves project 4 (the entry before in history is its Board tab, so the tree pops it itself).
     expect(app!.router.currentURL).toBe('/projects/3/board?column=Doing');
     expect(app!.entry.query).toEqual({ column: 'Doing' });
     expect(store().fetches).toBe(fetches);

@@ -41,7 +41,7 @@ export type NavSnap = StackSnap | TabsSnap;
 
 let lastKey = 0;
 /** A key unique in this tab of the browser: a reload's snapshot keeps the keys it had. */
-export const newKey = (): string => `e${Date.now().toString(36)}${(++lastKey).toString(36)}`;
+export const newKey = (): string => `e${Date.now().toString(36)}-${(++lastKey).toString(36)}`;
 
 export type EntryStatus = 'ready' | 'placeholder';
 
@@ -53,6 +53,16 @@ export class TreeEntry {
   /** `placeholder`: known from a snapshot, its model not loaded; it shows the loading page until revealed. */
   @tracked status: EntryStatus;
   readonly modal: boolean;
+  /**
+   * An error substate's page (`templates/error.gts`, `templates/todos/error.gts`): shown over the page a transition
+   * failed from, at that page's URL, until a back or the next transition takes it off. Not in snapshots.
+   */
+  readonly error: boolean;
+  /**
+   * A loading substate's page (`templates/loading.gts`), pushed as a slow transition starts: the transition's page takes
+   * its place when it finishes, without a second slide; an abort takes it off. Not in snapshots.
+   */
+  readonly provisional: boolean;
   /** The stack the entry is in. */
   parent: StackNav | undefined;
   /** The navigator the entry's page holds, once its `<Stack />` or `<Tabs />` rendered. */
@@ -67,6 +77,8 @@ export class TreeEntry {
     query?: Record<string, unknown>;
     status?: EntryStatus;
     modal?: boolean;
+    error?: boolean;
+    provisional?: boolean;
   }) {
     this.key = init.key ?? newKey();
     this.levels = init.levels;
@@ -74,6 +86,13 @@ export class TreeEntry {
     this.query = init.query ?? {};
     this.status = init.status ?? 'ready';
     this.modal = init.modal ?? false;
+    this.error = init.error ?? false;
+    this.provisional = init.provisional ?? false;
+  }
+
+  /** An error or loading page: not one to come back to. */
+  get transient(): boolean {
+    return this.error || this.provisional;
   }
 
   get ready(): boolean {
@@ -110,19 +129,48 @@ export class StackNav {
   }
 }
 
+/**
+ * What a back at the root of a tab other than the first does: `firstTab` goes to the first tab (React Navigation's
+ * `backBehavior: 'firstRoute'`), `none` leaves the tabs' page.
+ */
+export type TabsBackBehavior = 'firstTab' | 'none';
+
 export class TabsNav {
   readonly kind = 'tabs';
   @tracked active: string;
   readonly branches = new Map<string, StackNav>();
+  backBehavior: TabsBackBehavior = 'firstTab';
+
+  /** The tabs' routes, in order. */
+  tabs: readonly string[];
 
   constructor(
     public owner: TreeEntry,
-    /** The tabs' routes, in order. */
-    readonly tabs: readonly string[],
+    tabs: readonly string[],
   ) {
     if (tabs.length === 0) throw new Error('[ember-nativescript] <Tabs> needs at least one tab.');
+    this.tabs = tabs;
     this.active = tabs[0]!;
     for (const route of tabs) this.branches.set(route, new StackNav(undefined, { tabs: this, route }));
+  }
+
+  /**
+   * Changes the tabs, as `@tabs` changed: a new tab gets an empty stack, the others keep theirs. Returns the stacks of
+   * the tabs that went, for their pages to be released. `active` is left as it was, for the caller to move.
+   */
+  retab(routes: readonly string[]): StackNav[] {
+    if (routes.length === 0) throw new Error('[ember-nativescript] <Tabs> needs at least one tab.');
+    const removed: StackNav[] = [];
+    for (const [route, branch] of this.branches) {
+      if (routes.includes(route)) continue;
+      this.branches.delete(route);
+      removed.push(branch);
+    }
+    for (const route of routes) {
+      if (!this.branches.has(route)) this.branches.set(route, new StackNav(undefined, { tabs: this, route }));
+    }
+    this.tabs = [...routes];
+    return removed;
   }
 
   branch(route: string): StackNav {
@@ -233,6 +281,12 @@ export function focusedKeyOf(entry: TreeEntry): string {
   return key;
 }
 
+/** The page `entry` shows when it's focused: itself, or the focused page of its navigator. */
+export function focusedLeafOf(entry: TreeEntry): TreeEntry {
+  const top = activeStack(entry.child)?.top;
+  return top ? focusedLeafOf(top) : entry;
+}
+
 /** The stack a navigator shows: itself, or a tabs' active branch. */
 export function activeStack(nav: Nav | undefined): StackNav | undefined {
   if (!nav) return undefined;
@@ -241,16 +295,48 @@ export function activeStack(nav: Nav | undefined): StackNav | undefined {
 
 /**
  * The stack a back pops: the innermost focused one with more than one entry. Back empties the innermost stack
- * first; at its root, it pops the entry around it, with all inside.
+ * first; at its root, it pops the entry around it, with all inside. It doesn't look at tabs: see `backAction`.
  */
 export function backTarget(root: StackNav): StackNav | undefined {
+  const action = backActionIn(focusedStacks(root), false);
+  return action?.kind === 'pop' ? action.stack : undefined;
+}
+
+/** What a back does: pop a stack, or, at the root of a tab other than the first, go to the first tab. */
+export type BackAction = { kind: 'pop'; stack: StackNav } | { kind: 'tab'; tabs: TabsNav; route: string };
+
+/**
+ * What the back of the focused page does: the innermost focused stack with more than one entry pops; a tab's stack at
+ * its root goes to the first tab (unless its tabs say `none`); at a stack's root, the stack around its page decides.
+ */
+export function backAction(root: StackNav): BackAction | undefined {
+  return backActionIn(focusedStacks(root), true);
+}
+
+/** The same, from an entry anywhere in the tree (a page's own `@nav.back()`): its stack, then the ones around it. */
+export function backActionFrom(entry: TreeEntry): BackAction | undefined {
   const stacks: StackNav[] = [];
-  let stack: StackNav | undefined = root;
-  while (stack) {
-    stacks.push(stack);
-    stack = activeStack(stack.top?.child);
+  for (let stack = entry.parent; stack; stack = (stack.owner ?? stack.tab?.tabs.owner)?.parent) stacks.unshift(stack);
+  return backActionIn(stacks, true);
+}
+
+/** The focused stacks, the root's first. */
+function focusedStacks(root: StackNav): StackNav[] {
+  const stacks: StackNav[] = [];
+  for (let stack: StackNav | undefined = root; stack; stack = activeStack(stack.top?.child)) stacks.push(stack);
+  return stacks;
+}
+
+// The stacks from the outermost in: the innermost decides first.
+function backActionIn(stacks: readonly StackNav[], tabs: boolean): BackAction | undefined {
+  for (const stack of [...stacks].reverse()) {
+    if (stack.entries.length > 1) return { kind: 'pop', stack };
+    const nav = stack.tab?.tabs;
+    if (tabs && nav && nav.backBehavior === 'firstTab' && nav.active !== nav.tabs[0]) {
+      return { kind: 'tab', tabs: nav, route: nav.tabs[0]! };
+    }
   }
-  return stacks.reverse().find((each) => each.entries.length > 1);
+  return undefined;
 }
 
 /** Each entry under `nav`, deepest first, for releasing them. */
@@ -281,7 +367,9 @@ export function snapshotEntry(entry: TreeEntry): EntrySnap {
 export function snapshot(nav: StackNav): StackSnap;
 export function snapshot(nav: Nav): NavSnap;
 export function snapshot(nav: Nav): NavSnap {
-  if (nav.kind === 'stack') return { kind: 'stack', entries: nav.entries.map(snapshotEntry) };
+  if (nav.kind === 'stack') {
+    return { kind: 'stack', entries: nav.entries.filter((entry) => !entry.transient).map(snapshotEntry) };
+  }
   const branches: Record<string, StackSnap> = {};
   for (const [route, branch] of nav.branches) {
     if (branch.entries.length) branches[route] = snapshot(branch);
@@ -314,6 +402,23 @@ export function diffStack(stack: StackNav, snap: StackSnap): { keep: number; add
     keep++;
   }
   return { keep, add: snap.entries.slice(keep) };
+}
+
+/** Every entry key present anywhere in `snap`. */
+export function keysInSnap(snap: NavSnap): Set<string> {
+  const keys = new Set<string>();
+  const collect = (nav: NavSnap): void => {
+    if (nav.kind === 'stack') {
+      for (const entry of nav.entries) {
+        keys.add(entry.key);
+        if (entry.child) collect(entry.child);
+      }
+    } else {
+      for (const branch of Object.values(nav.branches)) collect(branch);
+    }
+  };
+  collect(snap);
+  return keys;
 }
 
 /** Checks a value read from `history.state` is a snapshot this code wrote. */

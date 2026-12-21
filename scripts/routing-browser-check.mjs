@@ -141,6 +141,44 @@ try {
   await tabs.reload();
   s = await state(tabs);
   check('tabs: reload', [s.url, s.title, s.errors], ['/app/feed/posts/1', 'post 1', []]);
+
+  // 4. Links: a link's role, aria-current, Enter, and a new tab for a click with Ctrl.
+  const links = await browser.newPage();
+  await links.goto(`${base}/app/feed/posts/1`);
+  s = await state(links);
+  const self = links.getByRole('link', { name: 'This post' });
+  check('links: a link for assistive technology, current when there', await self.getAttribute('aria-current'), 'page');
+  const member = links.getByRole('link', { name: 'Member 9' });
+  check('links: not current elsewhere', await member.getAttribute('aria-current'), null);
+  const [opened] = await Promise.all([links.context().waitForEvent('page'), member.click({ modifiers: ['Control'] })]);
+  await opened.waitForLoadState();
+  check('links: Ctrl+click opens the URL in a new tab', new URL(opened.url()).pathname, '/app/team/9');
+  await opened.close();
+  s = await state(links);
+  check('links: and the page stays', [s.url, s.title], ['/app/feed/posts/1', 'post 1']);
+  await links.getByRole('link', { name: 'Settings' }).focus();
+  await links.keyboard.press('Enter');
+  s = await state(links);
+  check('links: Enter follows it', [s.url, s.title, s.errors], ['/app/settings', 'Settings', []]);
+
+  // 5. An error page: a failed transition shows templates/error.gts over the page, and the browser's back closes it.
+  const failing = await browser.newPage();
+  await failing.goto(`${base}/todos/1`);
+  s = await state(failing);
+  await go(failing, '/failing');
+  s = await state(failing);
+  check(
+    'error page: over the page, at its URL',
+    [s.url, s.title, s.root],
+    ['/todos/1', 'The server is down', ['/', '/todos', '/todos/1', '/todos/1']],
+  );
+  await failing.goBack();
+  s = await state(failing);
+  check(
+    'error page: back closes it',
+    [s.url, s.title, s.root, s.errors],
+    ['/todos/1', 'todo 1', ['/', '/todos', '/todos/1'], []],
+  );
 } catch (error) {
   failed++;
   results.push(`FAIL ${error.stack ?? error}`);

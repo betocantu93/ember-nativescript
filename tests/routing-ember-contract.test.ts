@@ -7,19 +7,25 @@ import type ApplicationInstance from '@ember/application/instance';
 import { VERSION } from '@ember/version';
 import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeAdapter } from '../src/fake-adapter.ts';
 import { createDocument, renderNative } from '../src/render.ts';
 import {
   bootOptions,
   chainOf,
+  controllerOf,
   explainOutletError,
+  isErrorSubstate,
+  isLoadingSubstate,
   isSubstate,
+  keepModels,
   LOCATION_NAME,
+  lookupRoute,
   lookupTemplate,
   queryOf,
   registerTreeLocation,
+  substateParent,
   templateNameOf,
   TreeLocation,
   treeLocation,
@@ -102,6 +108,29 @@ describe(`Ember ${VERSION}: what the routing tree relies on`, () => {
     expect(isSubstate('loading')).toBe(true);
     expect(isSubstate('items.loading')).toBe(true);
     expect(isSubstate('items_loading')).toBe(true);
+    expect(isSubstate('data-loading')).toBe(false);
+    expect(isSubstate('items.data-loading')).toBe(false);
+    expect(isLoadingSubstate('items.item_loading')).toBe(true);
+    expect(isLoadingSubstate('items.error')).toBe(false);
+    // Where Ember shows it: in the outlet of the route above the one that's loading.
+    expect(substateParent('loading')).toBe('');
+    expect(substateParent('items_loading')).toBe('');
+    expect(substateParent('items.loading')).toBe('items');
+    expect(substateParent('items.item_loading')).toBe('items');
+  });
+
+  it('leaves currentRouteName on the loading substate when a slow transition is aborted', async () => {
+    await boot('/');
+    const transition = router.transitionTo('/slow');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(router.currentRouteName).toBe('loading');
+    transition.abort();
+    // The aborted transition settles once the model it waits for does.
+    release!();
+    await settle(transition);
+    // So the tree counts the transitions under way to know whether a loading page still has one coming.
+    expect(router.currentRouteName).toBe('loading');
+    expect(router.currentURL).toBe('/');
   });
 
   it('sends routeDidChange for a handled error with the transition rolled back (isAborted), the URL unchanged', async () => {
@@ -115,6 +144,14 @@ describe(`Ember ${VERSION}: what the routing tree relies on`, () => {
     expect(router.currentURL).toBe('/');
     expect(isSubstate('error')).toBe(true);
     expect(isSubstate('items_error')).toBe(true);
+    expect(isSubstate('payment-error')).toBe(false);
+    expect(isSubstate('items.payment-error')).toBe(false);
+    // The error page: the substate's controller has the error as its model, as Ember's error template gets it.
+    expect(router.currentRouteName).toBe('error');
+    expect((controllerOf(instance, 'error') as { model?: Error }).model?.message).toBe('nope');
+    expect(isErrorSubstate('items.item_error')).toBe(true);
+    expect(substateParent('error')).toBe('');
+    expect(substateParent('items.item_error')).toBe('items');
   });
 
   it('skips model() for a route given a model object, and runs its other hooks', async () => {
@@ -203,5 +240,49 @@ describe(`Ember ${VERSION}: what the routing tree relies on`, () => {
   it('passes the location name through the typed boot options', () => {
     const options: NonNullable<Parameters<Application['visit']>[1]> = bootOptions();
     expect(typeof options.location).toBe('string');
+  });
+
+  it('keepModels binds to its transition only, and overlapping calls restore deserialize cleanly', async () => {
+    await boot('/');
+    const route = lookupRoute(instance, 'renamed')!;
+    let models = 0;
+    const spy = vi.spyOn(route, 'model').mockImplementation(() => ({ count: ++models }));
+
+    // Overlapping keepModels calls on the same non-dynamic route, restored out of order.
+    const kept1 = keepModels(instance, [{ name: 'renamed', paramNames: [], model: { count: 100 } }]);
+    const t1 = router.transitionTo('renamed');
+    kept1.bind(t1);
+
+    // A transition to another route aborts t1, then t2 starts to 'renamed' without keepModels while t1 hasn't restored.
+    const away = router.transitionTo('/items/1');
+    const t2 = router.transitionTo('renamed');
+    await settle(t1);
+    await settle(away);
+    await settle(t2);
+    kept1.restore();
+    expect(models).toBe(1);
+
+    // Two overlapping keepModels calls restored out of order still leave no stale wrapper behind.
+    await settle(router.transitionTo('/'));
+    const keptA = keepModels(instance, [{ name: 'renamed', paramNames: [], model: { count: 200 } }]);
+    const tA = router.transitionTo('renamed');
+    keptA.bind(tA);
+    await settle(tA);
+
+    await settle(router.transitionTo('/'));
+    const keptB = keepModels(instance, [{ name: 'renamed', paramNames: [], model: { count: 300 } }]);
+    const tB = router.transitionTo('renamed');
+    keptB.bind(tB);
+    await settle(tB);
+
+    keptA.restore();
+    expect(Object.prototype.hasOwnProperty.call(route, 'deserialize')).toBe(true);
+    keptB.restore();
+    expect(Object.prototype.hasOwnProperty.call(route, 'deserialize')).toBe(false);
+
+    await settle(router.transitionTo('/'));
+    await settle(router.transitionTo('renamed'));
+    expect(models).toBe(2);
+    spy.mockRestore();
   });
 });

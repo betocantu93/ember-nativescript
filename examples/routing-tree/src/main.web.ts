@@ -4,8 +4,16 @@
 import '../../../template/src/app.css';
 import { createWebTreeApplication } from 'ember-nativescript/routing/web';
 
-import { modules } from '../../../tests/routing-fixtures.gts';
+import { ErrorTemplate, modules, PostLinksTemplate } from '../../../tests/routing-fixtures.gts';
 
-const ready = createWebTreeApplication({ modules });
+// A post's page has links, and a failed transition shows the error page: scripts/routing-browser-check.mjs checks them
+// as the browser sees them.
+const ready = createWebTreeApplication({
+  modules: {
+    ...modules,
+    './templates/app/feed/post.gts': { default: PostLinksTemplate },
+    './templates/error.gts': { default: ErrorTemplate },
+  },
+});
 // For the browser check: the router and the tree, from outside.
 (globalThis as { routingTree?: unknown }).routingTree = ready;

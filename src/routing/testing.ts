@@ -17,6 +17,7 @@ import type { NavigationController } from './controller.ts';
 import { FakeHistory } from './history.ts';
 import { startTreeApp, type TreeApp, type TreeApplicationOptions } from './start.ts';
 import {
+  backAction,
   backTarget,
   focusedLeaf,
   focusedPath,
@@ -53,7 +54,10 @@ export interface TreeTestApp {
   find(selector: string): FakeView;
   findAll(selector: string): FakeView[];
   tap(selector: string): Promise<void>;
-  /** The system's back: Android's button or iOS's swipe, on the innermost stack that can go back (or the modal). */
+  /**
+   * The system's back: Android's button or iOS's swipe, on the innermost stack that can go back (or the modal). At the
+   * root of a tab other than the first, Android's button goes to the first tab; iOS's swipe leaves the tabs' page.
+   */
   back(): Promise<void>;
   /** Taps a tab of the focused `<Tabs>`. */
   selectTab(route: string): Promise<void>;
@@ -125,6 +129,12 @@ export async function startTreeApplication(options: TreeTestOptions = {}): Promi
     },
     async back() {
       if (options.history) return app.browserBack();
+      // createNativeTreeApplication hands Android's button to tabBack() before the Frame gets it.
+      if ((options.platform ?? 'ios') === 'android' && backAction(controller.root)?.kind === 'tab') {
+        controller.tabBack();
+        await settled();
+        return;
+      }
       const stack = backTarget(controller.root);
       if (stack) {
         const host = controller.hostOf(stack) as FakeFrame;

@@ -57,7 +57,8 @@ export async function startTreeApp(
   const restored = history && isTreeState(state) ? state : undefined;
   const url = restored ? history!.url : (options.url ?? history?.url ?? '/');
   const home = options.home === undefined ? '/' : options.home;
-  const first = !restored && home !== null && home !== url ? home : url;
+  const pathOf = (value: string): string => value.split('?', 1)[0] || '/';
+  const first = !restored && home !== null && pathOf(home) !== pathOf(url) ? home : url;
 
   const instance = (await app.visit(first, bootOptions())) as ApplicationInstance;
   const router = instance.lookup('service:router') as RouterService;
@@ -69,50 +70,86 @@ export async function startTreeApp(
     host,
     history,
   });
-  instance.register('service:navigation', controller, { instantiate: false });
-
-  // A reload: the pages of the history entry's tree come back as placeholders, and the router fills the focused one.
-  if (restored) controller.restore(restored.tree);
-  controller.reconcile(router.currentRoute);
-  router.on('routeWillChange', controller.onRouteWillChange);
-  router.on('routeDidChange', controller.onRouteDidChange);
-
-  if (first !== url) {
-    // A link from outside: its shorter URLs the router knows, then itself, without animations.
-    const recognized = (each: string): boolean => {
-      try {
-        return router.recognize(each) !== null;
-      } catch {
-        return false;
-      }
-    };
-    const urls = prefixUrls(url).filter(
-      (each, index, all) => each !== first && (index === all.length - 1 || recognized(each)),
-    );
-    controller.animate = false;
-    try {
-      for (const each of urls) {
-        await Promise.resolve(router.transitionTo(each)).catch(() => undefined);
-        // Each its own history entry, written before the next one starts.
-        await controller.settled();
-      }
-    } finally {
-      controller.animate = true;
+  let listenersAttached = false;
+  let cleanedUp = false;
+  const cleanup = (): void => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (listenersAttached) {
+      router.off('routeWillChange', controller.onRouteWillChange);
+      router.off('routeDidChange', controller.onRouteDidChange);
     }
+    controller.destroy();
+    instance.destroy();
+    app.destroy();
+  };
+
+  try {
+    instance.register('service:navigation', controller, { instantiate: false });
+
+    // A reload: the pages of the history entry's tree come back as placeholders, and the router fills the focused one.
+    if (restored) controller.restore(restored.tree);
+    controller.reconcile(router.currentRoute);
+    router.on('routeWillChange', controller.onRouteWillChange);
+    router.on('routeDidChange', controller.onRouteDidChange);
+    listenersAttached = true;
+    await controller.settled();
+
+    if (first !== url) {
+      // A link from outside: its shorter URLs the router knows, then itself, without animations.
+      const recognized = (each: string): boolean => {
+        try {
+          return router.recognize(each) !== null;
+        } catch {
+          return false;
+        }
+      };
+      const urls = prefixUrls(url).filter(
+        (each, index, all) => each !== first && (index === all.length - 1 || recognized(each)),
+      );
+      const targetPath = pathOf(url);
+      controller.animate = false;
+      try {
+        for (let index = 0; index < urls.length; index++) {
+          const each = urls[index]!;
+          let failed: unknown;
+          await Promise.resolve(router.transitionTo(each)).catch((error: unknown) => {
+            failed = error;
+          });
+          // Each its own history entry, written before the next one starts.
+          await controller.settled();
+          if (index < urls.length - 1) {
+            const eachPath = pathOf(each);
+            const eachPrefix = eachPath.endsWith('/') ? eachPath : `${eachPath}/`;
+            const currentPath = pathOf(router.currentURL ?? '/');
+            const currentPrefix = currentPath.endsWith('/') ? currentPath : `${currentPath}/`;
+            const onTrack =
+              currentPath === eachPath ||
+              (eachPath !== '/' && currentPath.startsWith(eachPrefix)) ||
+              targetPath === currentPath ||
+              (currentPath !== '/' && targetPath.startsWith(currentPrefix));
+            if (!onTrack) break;
+          } else if (failed && (failed as { name?: string }).name !== 'TransitionAborted') {
+            const message = failed instanceof Error ? failed.message : String(failed);
+            controller.errors.push(message);
+            console.error(message);
+          }
+        }
+      } finally {
+        controller.animate = true;
+      }
+    }
+    await controller.settled();
+  } catch (error) {
+    cleanup();
+    throw error;
   }
-  await controller.settled();
 
   return {
     app,
     instance,
     router,
     controller,
-    destroy() {
-      router.off('routeWillChange', controller.onRouteWillChange);
-      router.off('routeDidChange', controller.onRouteDidChange);
-      controller.destroy();
-      instance.destroy();
-      app.destroy();
-    },
+    destroy: cleanup,
   };
 }
