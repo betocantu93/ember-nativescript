@@ -133,7 +133,8 @@ All of it lives in `src/routing/ember-api.ts`, with assertions and messages, and
    always pushes on the link's stack; `replace`), tabs' back behavior (**done**: a back at the root of a tab other
    than the first goes to the first tab), `@tabs` changing after render (**done**), error substate pages (**done**: a
    page over the one the transition failed from, in the stack of the substate's outlet), transitions' direction on the
-   web (**not done**).
+   web (**done**: each history entry has its depth; a forward slides as a push, a back as a pop, a page the stack no
+   longer had comes in with `slideRight`).
 
 ## Amendments
 
@@ -158,14 +159,14 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 | -------------------------------------- | ----: | -------------------------------------------------------------------------- |
 | `tests/routing-unit.test.ts`           |    21 | the pure tree: plans, pops, tabs, back targets, snapshots, diffs, prefixes |
 | `tests/routing-tree.test.ts`           |    44 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
-| `tests/routing-web.test.ts`            |    26 | the app with a FakeHistory: history, back/forward, reload, links           |
+| `tests/routing-web.test.ts`            |    30 | the app with a FakeHistory: history, back/forward, reload, links           |
 | `tests/routing-link.test.ts`           |    13 | `link` and `<Link>`: navigate, push, replace, active, on the web           |
 | `tests/routing-error.test.ts`          |     9 | error substates as pages: where, back, the next page, history              |
 | `tests/routing-loading.test.ts`        |    10 | loading pages: filled, replaced, aborted, back, error, modal, history      |
 | `tests/routing-ember-contract.test.ts` |    14 | one test per Ember assumption                                              |
 | `tests/routing-showcase.test.ts`       |    11 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 215 tests in the main config, 148 of them the routing tree's, plus 3 in the
+Results per ember-source (the whole suite: 219 tests in the main config, 152 of them the routing tree's, plus 3 in the
 template config), with `pnpm try:ember <version>`:
 
 | ember-source  | Result   |
@@ -214,7 +215,7 @@ Building it found, and fixed:
 
 ### Not done
 
-- Slide direction on browser back/forward.
+Nothing of the phases above. What remains is what only a device can tell.
 
 ### Only a device can tell
 
@@ -224,4 +225,7 @@ Building it found, and fixed:
 - Nested Frames: pushing into a Frame inside a page that is not shown yet (NativeScript queues it until loaded), and
   which Frame Android's back button and iOS's swipe act on when stacks are nested (the tree assumes the innermost
   focused one, as NativeScript does).
-- A Page shown as a modal for modal routes, and the `selectedIndexChange` event of a real TabView on a tap.
+- A Page shown as a modal for modal routes (and one taking a page's place: `Frame.goBack()`, then the modal), and the
+  `selectedIndexChange` event of a real TabView on a tap, and as items come and go.
+- Android's `activityBackPressed` for a back to the first tab; the `slideRight` transition of a page a back brings
+  that the stack didn't have; a loading page filled by `replace` without animation.

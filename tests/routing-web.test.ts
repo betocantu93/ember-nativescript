@@ -466,3 +466,68 @@ describe('the routing tree on the web: history', () => {
     expect(history.listenerCount).toBe(0);
   });
 });
+
+describe('the routing tree on the web: slide direction', () => {
+  const lastShown = () => app!.frame.shown.at(-1)!;
+
+  it('a browser forward slides its page in as the push that first showed it', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/todos/1');
+    await app!.visit('/todos/2');
+    await app!.browserBack();
+    const shown = app!.frame.shown.length;
+    await app!.browserForward();
+    expect(app!.urls).toEqual(['/', '/todos/1', '/todos/2']);
+    expect(app!.frame.shown).toHaveLength(shown + 1);
+    expect(lastShown().animated).toBe(true);
+    expect(lastShown().transition).toBeUndefined();
+  });
+
+  it('a browser back to a page the stack no longer has brings it in from the left', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/todos/1');
+    // The router back to the list pops todo 1 off and pushes a history entry; then todo 2.
+    await app!.visit('/');
+    await app!.visit('/todos/2');
+    await app!.browserBack();
+    expect(app!.urls).toEqual(['/']);
+    await app!.browserBack();
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(lastShown().animated).toBe(true);
+    expect(lastShown().transition).toEqual({ name: 'slideRight' });
+  });
+
+  it('a browser back from one page to another at the same depth slides the old one out, the new one in its place', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/todos/1');
+    await app!.visit('/');
+    await app!.visit('/todos/2');
+    await app!.replaceWith('/todos/3');
+    expect(history.urls).toEqual(['/', '/todos/1', '/', '/todos/3']);
+    const shown = app!.frame.shown.length;
+    // Two entries back: todo 1 over the list, where todo 3 was.
+    history.go(-2);
+    await app!.settled();
+    expect(app!.urls).toEqual(['/', '/todos/1']);
+    expect(app!.find('#title').text).toBe('todo 1');
+    expect(app!.frame.shown).toHaveLength(shown + 1);
+    expect(lastShown().animated).toBe(true);
+    expect(lastShown().transition).toEqual({ name: 'slideRight' });
+    expect(app!.frame.stack).toHaveLength(2);
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('a back of several pages at once slides the top one out', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/todos/1');
+    await app!.visit('/todos/2');
+    history.go(-2);
+    await app!.settled();
+    expect(app!.urls).toEqual(['/']);
+    expect(app!.frame.stack).toHaveLength(1);
+  });
+});

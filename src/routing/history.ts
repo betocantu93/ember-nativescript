@@ -19,6 +19,8 @@ export interface TreeHistoryState {
    * them again. A replace that took pages off (a wizard the new card replaced) goes back over their entries first.
    */
   trail?: string[];
+  /** How many entries the tree wrote before this one (a replace keeps its entry's): a popstate's direction. */
+  depth?: number;
 }
 
 export function isTreeState(value: unknown): value is TreeHistoryState {

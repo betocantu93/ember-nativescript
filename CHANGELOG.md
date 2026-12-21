@@ -4,6 +4,10 @@
 
 Routing tree (preview, `ember-nativescript/routing`):
 
+- Slide direction on the web: a browser forward slides its page in as a push; a back slides as a pop, also of several
+  pages, and a page the stack no longer had comes in from the left (NativeScript's `slideRight` transition, which
+  the web host now follows in `show` and `replace`). Each history entry records its depth.
+
 - Loading pages: a transition that enters Ember's loading substate (a slow `model()` with `templates/loading.gts`,
   or one nearer the route) shows that template as a page at once; the transition's page takes its place without a
   second slide. A back, an abort, a redirect, another transition or an error page takes it off. No history entry.

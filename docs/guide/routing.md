@@ -9,7 +9,7 @@ show the same pages.
 ::: warning A spike
 This is on the `spike/routing-tree` branch, not released. The API may change. Everything below runs in a browser
 through the web adapter, and in Node's tests; **nothing has run on a phone yet** (see
-[what isn't done](#not-done-and-what-only-a-device-can-tell)). The [design study](https://github.com/betocantu93/ember-nativescript/blob/spike/routing-tree/docs/design/routing.md)
+[what only a device can tell](#what-only-a-device-can-tell)). The [design study](https://github.com/betocantu93/ember-nativescript/blob/spike/routing-tree/docs/design/routing.md)
 has the reasoning.
 :::
 
@@ -198,7 +198,9 @@ the browser's link menu doesn't show.
 
 - Each page has its URL; the address bar shows the focused page's.
 - On the web, each history entry's `history.state` holds the **whole tree** (routes, params, query params, keys; no
-  models). Back and forward restore it: pages with the same keys stay as they are, missing ones come back.
+  models). Back and forward restore it: pages with the same keys stay as they are, missing ones come back. A forward
+  slides its page in as a push; a back slides as a pop, and a page the stack no longer had comes in from the left
+  (NativeScript's `slideRight`).
 - A **reload** renders only the focused page; the pages under it come back as **placeholders** (the `loading`
   template) and load their model when a back shows them.
 - A **link from outside** (no state) opens over `/` and the shorter URLs the router knows, each in the stack it belongs
@@ -421,23 +423,19 @@ go back to shows at once, with the model it had.
 
 - **In Node**, with the fake adapter, fake Frames and a FakeHistory, through the real Ember router:
   `tests/routing-*.test.ts`, including `tests/routing-showcase.test.ts`, which runs this app's cases.
-  `pnpm try:ember <version>` runs the suite against another ember-source; it passes on 7.4.2 (the minimum) and the
-  7.5 beta.
+  `pnpm try:ember <version>` runs the suite against another ember-source; it passes on 7.4.2 (the minimum), 7.5.0,
+  7.6.0-beta.1 and 7.6.0-alpha.7.
 - **In Chromium**: `scripts/routing-showcase-check.mjs` taps through every case above (67 checks), against the dev
   server or the built showcase on a static server.
 - `tests/routing-ember-contract.test.ts` names each thing the tree relies on in Ember's router, so a change there
   fails a test instead of an app.
 
-## Not done, and what only a device can tell
-
-::: warning Not done
-
-- Slide direction on the browser's back and forward.
-  :::
+## What only a device can tell
 
 ::: danger Only a device can tell
 Nothing above has run on a phone. Not verified: NativeScript Frames nested in tabs and in pushed pages (and which Frame
 Android's back and iOS's swipe act on), `Frame.goBack(entry)` for a back of several pages, replacing a page in a
-Frame's back stack, a Page with a Frame shown as a modal, a real TabView's `selectedIndexChange`, and releasing a page
-while its pop animation still shows it.
+Frame's back stack, a Page with a Frame shown as a modal (and a modal taking a page's place), a real TabView's
+`selectedIndexChange` (also as tabs come and go), Android's `activityBackPressed` for the first-tab back, loading pages
+filled without a second slide, and releasing a page while its pop animation still shows it.
 :::

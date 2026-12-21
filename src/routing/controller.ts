@@ -132,6 +132,9 @@ const REWIND_TIMEOUT = 1000;
 const POP_RELEASE_TIMEOUT = 1000;
 
 /** The keys of the history entries before this one, oldest first: none from a state an older version wrote. */
+/** NativeScript's transition for a page that comes in as a back shows one: from the left. The web host follows it. */
+const BACK_TRANSITION = { name: 'slideRight' };
+
 /** A `<Tabs>`'s frames, one per `<tabViewItem>`, in order. */
 const framesOf = (element: NativeElement): NativeElement[] =>
   element.childNodes
@@ -237,6 +240,8 @@ export class NavigationController {
   #historyWritten = false;
   /** The router's transitions under way, for a loading page to know whether one is still coming. */
   readonly #inFlight = new Set<Transition>();
+  /** The depth of the history entry on screen, as the tree wrote or restored it. */
+  #depth: number | undefined;
   /** This reconcile put a page in an error page's place. */
   #replacedError = false;
   /** Counts the router's transitions, so a follow knows when another one (a redirect) took over from it. */
@@ -505,7 +510,7 @@ export class NavigationController {
     return this.#pages.get(entry);
   }
 
-  #push(stack: StackNav, entry: TreeEntry, animated: boolean, clearHistory = false): void {
+  #push(stack: StackNav, entry: TreeEntry, animated: boolean, clearHistory = false, transition?: unknown): void {
     push(stack, entry);
     let root: NativeRoot;
     try {
@@ -527,11 +532,12 @@ export class NavigationController {
         animated: animated && stack.entries.length > 1,
         clearHistory,
         backstackVisible: true,
+        ...(transition ? { transition } : {}),
       });
     }
   }
 
-  #replace(stack: StackNav, entry: TreeEntry, animated: boolean): void {
+  #replace(stack: StackNav, entry: TreeEntry, animated: boolean, transition?: unknown): void {
     const old = replaceTop(stack, entry);
     let root: NativeRoot;
     try {
@@ -542,7 +548,7 @@ export class NavigationController {
       throw error;
     }
     const host = this.#host(stack);
-    const options = { animated, clearHistory: false, backstackVisible: true };
+    const options = { animated, clearHistory: false, backstackVisible: true, ...(transition ? { transition } : {}) };
     if (old?.modal) host.closeModal(this.#pages.get(old)!.view, undefined);
     if (entry.modal) {
       // A modal in a page's place (a loading page's, a replaceWith's): the page leaves its frame, the modal opens over
@@ -568,7 +574,11 @@ export class NavigationController {
       // A host that can't replace (an old one) shows the page over the old one, which stays in its back stack.
       host.show(root.view, options);
     }
-    if (old && !entry.modal) this.#release(old);
+    // A page that slides out stays rendered until it's gone.
+    if (old && !entry.modal) {
+      if (animated && !old.modal) this.#releaseWhenGone(old);
+      else this.#release(old);
+    }
   }
 
   // Takes the entries above `index` off a stack: modals close, pages go back at once.
@@ -1248,12 +1258,17 @@ export class NavigationController {
     const current = isTreeState(history.state) ? history.state : undefined;
     // A push adds the entry it leaves to the trail; a replace keeps the trail of the entry it replaces.
     const trail = current ? (method === 'push' ? [...trailOf(current), current.key] : trailOf(current)) : [];
+    // An entry an older version wrote has no depth: its trail's length is it, up to 50.
+    const base = current ? (current.depth ?? trailOf(current).length) : 0;
+    const depth = current && method === 'push' ? base + 1 : base;
     const state: TreeHistoryState = {
       app: 'ember-nativescript',
       key: write.key,
       tree: write.tree,
       ...(trail.length ? { trail: trail.slice(-TRAIL) } : {}),
+      depth,
     };
+    this.#depth = depth;
     this.#historyWritten = true;
     if (method === 'replace') history.replace(state, write.url);
     else history.push(state, write.url);
@@ -1279,8 +1294,12 @@ export class NavigationController {
     if (this.#skipPop) return this.#skipPop();
     const url = this.history!.url;
     if (isTreeState(state)) {
+      // Forward when the entry it went to is deeper in history than the one it left; back otherwise.
+      const depth = state.depth ?? trailOf(state).length;
+      const direction = this.#depth !== undefined && depth > this.#depth ? 'forward' : 'back';
+      this.#depth = depth;
       try {
-        this.#restore(this.root, state.tree);
+        this.#restore(this.root, state.tree, direction);
       } catch (error) {
         this.#fail(error);
       }
@@ -1331,35 +1350,57 @@ export class NavigationController {
   }
 
   /** Brings the tree to a snapshot: entries with the same keys stay, others go, missing ones come as placeholders. */
-  #restore(nav: Nav, snap: NavSnap): void {
+  /**
+   * Brings a navigator to a snapshot. `direction` is the browser's: a back slides as a pop (also for a page the stack
+   * didn't have, which comes in from the left: the entry before showed another page at that depth), a forward as a
+   * push. Without one (a reload), nothing slides but a single page popped.
+   */
+  #restore(nav: Nav, snap: NavSnap, direction?: 'back' | 'forward'): void {
     if (nav.kind === 'tabs' && snap.kind === 'tabs') {
       if (nav.tabs.includes(snap.active)) this.#select(nav, snap.active);
       for (const [route, branchSnap] of Object.entries(snap.branches)) {
         const branch = nav.branches.get(route);
-        if (branch) this.#restore(branch, branchSnap);
+        if (branch) this.#restore(branch, branchSnap, direction);
       }
       return;
     }
     if (nav.kind !== 'stack' || snap.kind !== 'stack') return;
     const { keep, add } = diffStack(nav, snap);
     const clear = keep === 0 && nav.entries.length > 0;
+    const popping = clear ? 0 : nav.entries.length - keep;
+    const host = this.#host(nav);
+    // Back over a page that took another's place: the one before slides in as a pop would show it.
+    const backReplace =
+      direction === 'back' &&
+      popping === 1 &&
+      add.length === 1 &&
+      !nav.top!.modal &&
+      !add[0]!.modal &&
+      host.replace !== undefined;
     if (clear) {
       for (const entry of popTo(nav, -1)) {
-        if (entry.modal) this.#host(nav).closeModal(this.#pages.get(entry)!.view, undefined);
+        if (entry.modal) host.closeModal(this.#pages.get(entry)!.view, undefined);
         this.#release(entry);
       }
-    } else if (keep < nav.entries.length) {
-      this.#pop(nav, keep - 1, keep === nav.entries.length - 1);
+    } else if (backReplace) {
+      this.#replace(nav, entryFromSnap(add[0]!), this.#animate, BACK_TRANSITION);
+    } else if (popping > 0) {
+      const animated = direction === 'back' ? add.length === 0 : direction === undefined && popping === 1;
+      this.#pop(nav, keep - 1, animated);
     }
     for (let index = 0; index < keep; index++) {
       const entry = nav.entries[index]!;
       const child = snap.entries[index]!.child;
       if (!child) continue;
-      if (entry.child) this.#restore(entry.child, child);
+      if (entry.child) this.#restore(entry.child, child, direction);
       else entry.seed = child;
     }
+    if (backReplace) return;
     add.forEach((entrySnap, index) => {
-      this.#push(nav, entryFromSnap(entrySnap), false, clear && index === 0);
+      // The page it ends on slides in: a forward's as the push that first showed it, a back's from the left.
+      const animated = direction !== undefined && !clear && index === add.length - 1 && this.#animate;
+      const transition = direction === 'back' ? BACK_TRANSITION : undefined;
+      this.#push(nav, entryFromSnap(entrySnap), animated, clear && index === 0, animated ? transition : undefined);
     });
   }
 
