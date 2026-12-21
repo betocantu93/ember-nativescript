@@ -262,6 +262,12 @@ export function focusedKeyOf(entry: TreeEntry): string {
   return key;
 }
 
+/** The page `entry` shows when it's focused: itself, or the focused page of its navigator. */
+export function focusedLeafOf(entry: TreeEntry): TreeEntry {
+  const top = activeStack(entry.child)?.top;
+  return top ? focusedLeafOf(top) : entry;
+}
+
 /** The stack a navigator shows: itself, or a tabs' active branch. */
 export function activeStack(nav: Nav | undefined): StackNav | undefined {
   if (!nav) return undefined;

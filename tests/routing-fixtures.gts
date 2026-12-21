@@ -12,6 +12,9 @@ import type RouterService from '@ember/routing/router-service';
 import type Transition from '@ember/routing/transition';
 import Service, { service } from '@ember/service';
 
+import { fn, hash } from '@ember/helper';
+
+import Link, { link } from '../components/routing/Link.gts';
 import Stack from '../components/routing/Stack.gts';
 import Tabs, { type TabSpec } from '../components/routing/Tabs.gts';
 import type { EntryNavigation } from '../src/routing/controller.ts';
@@ -364,3 +367,33 @@ export const modules = {
 
 export const store = (app: { owner: { lookup(name: string): unknown } }): Store =>
   app.owner.lookup('service:store') as Store;
+
+// Links (tests/routing-link.test.ts): a todo's page with a link of each kind.
+export const TodoLinksTemplate: TOC<Page<Item>> = <template>
+  <actionBar title={{@model.title}} />
+  <stackLayout>
+    <label id='title' text={{@model.title}} />
+    <button id='to-todos' {{link 'todos'}}>Todos</button>
+    <button id='to-home' {{link 'index'}}>Home</button>
+    <button id='to-next' {{link 'todos.todo' '2'}}>Todo 2</button>
+    <button id='push-same' {{link 'todos.todo' @model.id push=true}}>Again</button>
+    <button id='push-1' {{link 'todos.todo' '1' push=true}}>Todo 1, pushed</button>
+    <button id='replace-3' {{link 'todos.todo' '3' replace=true}}>Todo 3 instead</button>
+    <button id='tab-a' {{link 'todos.todo' @model.id query=(hash tab='a')}}>Tab a</button>
+    <Link id='self' @route='todos.todo' @model={{@model.id}} as |active|>
+      <label id='self-active' text={{if active 'active' 'inactive'}} />
+    </Link>
+  </stackLayout>
+</template>;
+
+// A post's page in the feed tab, with links into the other tabs.
+export const PostLinksTemplate: TOC<Page<Item>> = <template>
+  <actionBar title={{@model.title}} />
+  <stackLayout>
+    <label id='title' text={{@model.title}} />
+    <button id='to-settings' {{link 'app.settings'}}>Settings</button>
+    <button id='to-self' {{link 'app.feed.post' @model.id}}>This post</button>
+    <button id='to-member' {{link 'app.team.member' '9'}}>Member 9</button>
+    <button id='push-post' {{on 'tap' (fn @nav.push 'app.feed.post' '5')}}>Post 5</button>
+  </stackLayout>
+</template>;

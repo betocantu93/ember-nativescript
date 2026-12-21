@@ -49,6 +49,7 @@ import {
   entryFromSnap,
   focusedKeyOf,
   focusedLeaf,
+  focusedLeafOf,
   focusedPath,
   keysInSnap,
   type Nav,
@@ -72,6 +73,24 @@ interface Context {
   /** Written to history with replaceState: the first screen, or a back or forward the browser already made. */
   replaceHistory: boolean;
   seq: number;
+  /** A `push` link's stack: a new page goes on it even when one with the same routes and params is there. */
+  pushIn?: StackNav;
+}
+
+/** How a link goes to its route. */
+export type LinkMethod = 'navigate' | 'push' | 'replace';
+
+/** Where a link goes. */
+export interface LinkTarget {
+  route: string;
+  models?: readonly unknown[];
+  query?: Record<string, unknown>;
+  /**
+   * `navigate` (the default): a page that shows the route below in a focused stack, or as another tab's page, is gone
+   * back to, with its models; otherwise the router goes there. `push`: a new page on the stack of the link's page,
+   * even when one with the same routes and params is there. `replace`: the router's `replaceWith`.
+   */
+  method?: LinkMethod;
 }
 
 interface Pending {
@@ -116,6 +135,23 @@ const framesOf = (element: NativeElement): NativeElement[] =>
     .filter((node): node is NativeElement => (node as NativeElement).localName === 'tabViewItem')
     .map((item) => item.childNodes.find((node) => (node as NativeElement).localName === 'frame') as NativeElement);
 
+/** Models, less the event data `{{on}}` adds after them: NativeScript's (`eventName`) or the DOM's. */
+const withoutEvent = (models: unknown[]): unknown[] => {
+  const last = models.at(-1);
+  const isEvent =
+    !!last &&
+    typeof last === 'object' &&
+    (typeof (last as { eventName?: unknown }).eventName === 'string' ||
+      (typeof Event !== 'undefined' && last instanceof Event));
+  return isEvent ? models.slice(0, -1) : models;
+};
+
+/** A link's models, then its query params, as the router's methods take them. */
+const linkArgs = (target: LinkTarget): unknown[] => [
+  ...(target.models ?? []),
+  ...(target.query ? [{ queryParams: target.query }] : []),
+];
+
 const trailOf = (state: TreeHistoryState): string[] =>
   Array.isArray(state.trail) ? state.trail.filter((key): key is string => typeof key === 'string') : [];
 
@@ -142,6 +178,17 @@ export class EntryNavigation {
   back = (): void => {
     this.controller.backFrom(this.entry);
   };
+
+  /**
+   * Goes to a route as a link does: back to a page that shows it, if there is one; otherwise the router goes there. An
+   * event's data after the models (`{{on 'tap' (fn @nav.navigate 'route' id)}}`) isn't one of them.
+   */
+  navigate = (route: string, ...models: unknown[]): Promise<void> =>
+    this.controller.navigate({ route, models: withoutEvent(models), method: 'navigate' }, this.entry);
+
+  /** Goes to a route on a new page in this page's stack, even when a page there shows it. */
+  push = (route: string, ...models: unknown[]): Promise<void> =>
+    this.controller.navigate({ route, models: withoutEvent(models), method: 'push' }, this.entry);
 }
 
 export interface NavigationControllerOptions {
@@ -178,6 +225,8 @@ export class NavigationController {
   readonly #tabs = new WeakMap<TabsNav, TabsBinding>();
   /** Transitions started by a browser popstate: their history entry is already there. */
   readonly #popTransitions = new WeakSet<object>();
+  /** Transitions a `push` link started, with the stack the new page goes on. */
+  readonly #pushTransitions = new WeakMap<object, StackNav>();
   #animate = true;
   #startingPop = false;
   #first = true;
@@ -226,22 +275,27 @@ export class NavigationController {
     // A handled error (an error substate) sends routeDidChange for the transition rolled back: nothing moved.
     if (transition.isIntermediate || transition.isAborted || !transition.to) return;
     const replaceHistory = this.#startingPop || this.#popTransitions.has(transition);
-    this.reconcile(transition.to as Parameters<typeof chainOf>[0], { replaceHistory });
+    const pushIn = this.#pushTransitions.get(transition);
+    this.reconcile(transition.to as Parameters<typeof chainOf>[0], { replaceHistory, pushIn });
   };
 
   /** Shows the router's destination: the chain of routes `to` ends. */
-  reconcile(to: Parameters<typeof chainOf>[0] | null | undefined, options?: { replaceHistory?: boolean }): void {
+  reconcile(
+    to: Parameters<typeof chainOf>[0] | null | undefined,
+    options?: { replaceHistory?: boolean; pushIn?: StackNav; method?: UrlMethod },
+  ): void {
     if (!to) return;
     if (isSubstate(to.name)) return;
     try {
       const chain = chainOf(to, this.instance);
       const context: Context = {
-        method: this.location.lastMethod ?? 'push',
+        method: options?.method ?? this.location.lastMethod ?? 'push',
         query: queryOf(to),
         url: this.router.currentURL ?? '/',
         animated: this.#animate && !this.#first,
         replaceHistory: this.#first || Boolean(options?.replaceHistory),
         seq: ++this.#reconcileSeq,
+        pushIn: options?.pushIn,
       };
       this.#first = false;
       this.#reconcileStack(this.root, chain, context);
@@ -253,7 +307,8 @@ export class NavigationController {
 
   #reconcileStack(stack: StackNav, chain: Level[], context: Context): void {
     const { span, rest } = this.#span(chain);
-    const plan = planStack(stack, span, context.method);
+    const plan: ReturnType<typeof planStack> =
+      context.pushIn === stack ? { kind: 'push' } : planStack(stack, span, context.method);
     let entry: TreeEntry;
     if (plan.kind === 'keep') {
       entry = stack.top!;
@@ -785,29 +840,125 @@ export class NavigationController {
   // entries in between are of the pages the pop takes off (step 2 of a wizard its stack around closes): the popstate
   // does the rest. Otherwise (the entry before is another tab, or a page a replace took off), the tree pops, and the
   // router's transition pushes an entry.
-  #back(stack: StackNav): void {
-    const distance = this.history ? this.#historyDistance(stack) : 0;
+  #back(stack: StackNav, index = stack.entries.length - 2): void {
+    const distance = this.history ? this.#historyDistance(stack, index) : 0;
     if (distance > 0) {
       this.history!.go(-distance);
       return;
     }
-    this.#pop(stack, stack.entries.length - 2, true);
+    this.#pop(stack, index, true);
     this.#follow();
   }
 
-  /** How many entries back history shows what popping `stack`'s top shows; 0 when no entry the tree wrote does. */
-  #historyDistance(stack: StackNav): number {
+  /**
+   * How many entries back history shows what popping `stack` to `index` shows; 0 when no entry the tree wrote does, or
+   * one in between is of a page that stays.
+   */
+  #historyDistance(stack: StackNav, index: number): number {
     const top = stack.top;
-    const target = stack.entries.at(-2);
+    const target = stack.entries[index];
     if (!top || !target || !focusedPath(this.root).includes(top)) return 0;
     const state = this.history!.state;
     if (!isTreeState(state)) return 0;
     const trail = trailOf(state);
-    const index = trail.lastIndexOf(focusedKeyOf(target));
-    if (index < 0) return 0;
-    const leaving = new Set([top.key, ...[...entriesIn(top.child)].map((entry) => entry.key)]);
-    const skipped = trail.slice(index + 1);
-    return skipped.every((key) => leaving.has(key)) ? trail.length - index : 0;
+    const at = trail.lastIndexOf(focusedKeyOf(target));
+    if (at < 0) return 0;
+    const leaving = new Set<string>();
+    for (const entry of stack.entries.slice(index + 1)) {
+      leaving.add(entry.key);
+      for (const inner of entriesIn(entry.child)) leaving.add(inner.key);
+    }
+    const skipped = trail.slice(at + 1);
+    return skipped.every((key) => leaving.has(key)) ? trail.length - at : 0;
+  }
+
+  // Links ------------------------------------------------------------------------------------------------------------
+
+  /** The URL a link goes to, as the router names it. */
+  urlFor(target: LinkTarget): string {
+    return (this.router.urlFor as (...args: unknown[]) => string)(target.route, ...linkArgs(target));
+  }
+
+  /** What a link's `href` is on the web: the URL as the address bar shows it. */
+  hrefFor(target: LinkTarget): string {
+    const url = this.urlFor(target);
+    return this.history?.href?.(url) ?? url;
+  }
+
+  /** Whether the router is on a link's route (with its models and query params). */
+  isActive(target: LinkTarget): boolean {
+    return (this.router.isActive as (...args: unknown[]) => boolean)(target.route, ...linkArgs(target));
+  }
+
+  /** The page an element is in, if it's in one. */
+  entryOf(element: NativeElement): TreeEntry | undefined {
+    for (let node: NativeNode | null = element; node; node = node.parentNode) {
+      const entry = this.#entryOf.get(node as NativeElement);
+      if (entry) return entry;
+    }
+    return undefined;
+  }
+
+  /** A link's tap, from a page (`from`): see `LinkTarget.method`. Resolves once the pages show where it went. */
+  navigate(target: LinkTarget, from?: TreeEntry): Promise<void> {
+    const method = target.method ?? 'navigate';
+    const args = linkArgs(target);
+    try {
+      if (method === 'replace') {
+        this.#await((this.router.replaceWith as (...args: unknown[]) => unknown)(target.route, ...args));
+        return this.settled();
+      }
+      const url = this.urlFor(target);
+      if (method === 'navigate') {
+        if (this.#goBackTo(url)) return this.settled();
+        this.#await((this.router.transitionTo as (...args: unknown[]) => unknown)(target.route, ...args));
+        return this.settled();
+      }
+      const pushIn = from?.parent;
+      if (url === this.router.currentURL) {
+        // The router is already there: the new page is the tree's alone.
+        if (pushIn) this.reconcile(this.router.currentRoute, { pushIn, method: 'push' });
+        return this.settled();
+      }
+      const transition = (this.router.transitionTo as (...args: unknown[]) => unknown)(target.route, ...args);
+      if (pushIn && transition && typeof transition === 'object') this.#pushTransitions.set(transition, pushIn);
+      this.#await(transition);
+    } catch (error) {
+      this.#fail(error);
+    }
+    return this.settled();
+  }
+
+  // A transition the work waits for: refused or not, a link's tap doesn't throw.
+  #await(transition: unknown): void {
+    const done = Promise.resolve(transition).catch(() => undefined);
+    this.#work = this.#work.then(() => done);
+  }
+
+  /**
+   * A `navigate` to a page the tree has: one below the top of a focused stack (innermost first) is popped back to, as a
+   * back would; another tab whose page it is is selected. Either keeps the page's models.
+   */
+  #goBackTo(url: string): boolean {
+    const path = focusedPath(this.root);
+    for (let depth = path.length - 1; depth >= 0; depth--) {
+      const stack = path[depth]!.parent;
+      if (!stack) continue;
+      const top = stack.entries.length - 1;
+      for (let index = top - 1; index >= 0; index--) {
+        if (focusedLeafOf(stack.entries[index]!).url !== url) continue;
+        this.#back(stack, index);
+        return true;
+      }
+      const tabs = stack.tab?.tabs;
+      if (!tabs) continue;
+      for (const [route, branch] of tabs.branches) {
+        if (route === tabs.active || !branch.top || focusedLeafOf(branch.top).url !== url) continue;
+        this.#tabTapped(tabs, route);
+        return true;
+      }
+    }
+    return false;
   }
 
   // A page left on its own: the Frame went back (Android's back, iOS's swipe) or a modal was swiped away.

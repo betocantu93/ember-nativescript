@@ -4,6 +4,12 @@
 
 Routing tree (preview, `ember-nativescript/routing`):
 
+- Links: the `link` modifier on any element and `<Link>` (a `stackLayout` that yields whether the router is there).
+  A tap navigates as React Navigation's `navigate`: a page the tree has below in a focused stack, or in another tab,
+  is gone back to with its models (no `model()` again; on the web, the browser's back). `push=true` always pushes on
+  the link's stack; `replace=true` is `replaceWith`. `@nav.navigate()` and `@nav.push()` from a page. On the web, a
+  link has `role="link"`, Enter, `aria-current` and opens in a new tab with Ctrl, ⌘, Shift or the middle button.
+
 - A back at the root of a tab other than the first goes to the first tab, as React Navigation's default: Android's
   back button (before the Frame takes it) and `@nav.back()`, whose `canGoBack` says so. On the web it's the
   browser's back when the entry before shows that tab. iOS's swipe still leaves the tabs' page.

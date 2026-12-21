@@ -152,6 +152,34 @@ Going somewhere is the router's: `router.transitionTo('main.projects.project', '
 The tree then shows the destination: a page in a stack below the top is popped back to, a new one is pushed (or, for
 `replaceWith`, put in the top one's place), and a page in another tab selects that tab.
 
+### Links
+
+The `link` modifier makes any element a link; `<Link>` is a `stackLayout` around its content, which gets whether the
+router is there (and has the `active` class then):
+
+```gts
+import { Link, link } from 'ember-nativescript/routing';
+
+<template>
+  <gridLayout {{link 'main.projects.project' @model.id}}> … </gridLayout>
+  <button {{link 'main.inbox.message' message.id push=true}}>Open again</button>
+  <Link @route='main.settings' as |active|>
+    <label text={{if active 'Settings (here)' 'Settings'}} />
+  </Link>
+</template>
+```
+
+A tap **navigates**, as React Navigation's `navigate`: when a page below in a focused stack shows the route, or another
+tab's page does, the tree goes back to it, as a back would, with its models: no `model()` runs again, and on the web
+it's the browser's back (over the entries of the pages it takes off). Otherwise the router goes there, as with
+`transitionTo`. `push=true` (`@push`) puts a new page on the stack of the link's page even when one there shows the
+route, also the page itself; `replace=true` (`@replace`) is `replaceWith`. `query=(hash …)` (`@query`) sets query
+params. From a page, `@nav.navigate('route', id)` and `@nav.push('route', id)` do the same.
+
+On the web a link has `role="link"`, takes the keyboard's focus and Enter, has `aria-current="page"` when the router
+is there, and a click with Ctrl, ⌘ or Shift, or the middle button, opens its URL in a new tab. It isn't an `<a>`, so
+the browser's link menu doesn't show.
+
 ### Back
 
 - The **system's back** (Android's button, iOS's swipe, the inspector's "System back") pops the innermost focused
@@ -374,7 +402,7 @@ go back to shows at once, with the model it had.
 
 - Provisional loading pages: while a slow `model()` runs, the page you're on stays, with no sign of loading (the
   inspector shows the read in flight).
-- `<Link>` and an active-link state; error pages (a failed transition stays on the page).
+- Error pages (a failed transition stays on the page).
 - Rapid transitions in the same tick may share one history entry.
 - Slide direction on the browser's back and forward.
   :::

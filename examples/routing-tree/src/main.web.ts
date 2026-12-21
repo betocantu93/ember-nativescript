@@ -4,8 +4,11 @@
 import '../../../template/src/app.css';
 import { createWebTreeApplication } from 'ember-nativescript/routing/web';
 
-import { modules } from '../../../tests/routing-fixtures.gts';
+import { modules, PostLinksTemplate } from '../../../tests/routing-fixtures.gts';
 
-const ready = createWebTreeApplication({ modules });
+// A post's page has links: scripts/routing-browser-check.mjs checks them as the browser sees them.
+const ready = createWebTreeApplication({
+  modules: { ...modules, './templates/app/feed/post.gts': { default: PostLinksTemplate } },
+});
 // For the browser check: the router and the tree, from outside.
 (globalThis as { routingTree?: unknown }).routingTree = ready;
