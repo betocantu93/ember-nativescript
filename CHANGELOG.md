@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 and template 9.2.2
 
+Upgrading from 0.3.1: nothing to change; bump `ember-nativescript` to `^0.3.2`. Needed to run on ember-source 7.5.
+
+- **Routing tree (preview, opt-in):** `ember-nativescript/routing` (with `/native`, `/web` and `/testing`): Ember's
+  router resolves, and a tree of stacks, tabs and modals keeps the pages, with each page's model on back, a
+  history-aware back on the web, and a back the router refuses putting the page back. Design and status in
+  `docs/design/routing.md`; the guide's Routing page shows it in a live showcase. Apps that don't import it don't
+  change, and `ember-nativescript/application` is unchanged.
+- With ember-source 7.5, every screen failed to draw with "into.replaceChildren is not a function": 7.5's
+  `renderComponent` clears the element it renders into with `replaceChildren()`, which the native elements didn't
+  have. They have it now. CI also runs the suite against the latest stable Ember, not only the oldest one supported,
+  the beta and the alpha.
 - On a phone, a screen with a `<tabView>` failed to draw with NativeScript's "TabViewItem must have a view": Glimmer
   puts an element in its parent before the element's children exist, so each `<tabViewItem>` reached the TabView
   before its content was in it. An item now goes into the TabView when its view does. The tests' views refuse a

@@ -38,8 +38,8 @@ phone doesn't load. From 0.3.1, `emberConfig` writes the value into what the dev
 Dev session is active but the app root never replaced the boot placeholder (waited 20s).
 ```
 
-The first screen failed to draw, or a module failed as it loaded. From the release after 0.3.1 the terminal says which error it was, on
-a line that starts with `[ember-nativescript] The first screen failed to draw:`. Two causes that leave no error of
+The first screen failed to draw, or a module failed as it loaded. From 0.3.2 the terminal says which error it was, on a
+line that starts with `[ember-nativescript] The first screen failed to draw:`. Two causes that leave no error of
 their own:
 
 - **The app imports files from outside its folder** (code shared with a web app next to it, say). The dev server only
