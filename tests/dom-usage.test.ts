@@ -78,7 +78,7 @@ describe('DOM usage', () => {
 });
 
 describe('replaceChildren', () => {
-  // Ember 7.6's renderComponent clears the element it renders into with it.
+  // Ember 7.5's renderComponent clears the element it renders into with it.
   it('empties an element, then appends what it is given', () => {
     const document = new NativeDocument(new FakeAdapter());
     const parent = document.createElement('stackLayout');
