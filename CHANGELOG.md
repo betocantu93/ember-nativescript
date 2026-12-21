@@ -8,9 +8,10 @@ Routing tree (preview, `ember-nativescript/routing`):
   back button (before the Frame takes it) and `@nav.back()`, whose `canGoBack` says so. On the web it's the
   browser's back when the entry before shows that tab. iOS's swipe still leaves the tabs' page.
   `<Tabs @backBehavior='none' />` keeps the old behavior.
+- `@tabs` can add or remove tabs after render: the other tabs keep their stacks, and when the shown tab goes, the
+  first tab takes over (on the web, the browser's back when the entry before is that tab's page).
 
-- Changing a tab's title or icon in `@tabs` keeps the tabs and each tab's stack; only adding or removing a tab attaches
-  them again. Tabs are keyed by route.
+- Changing a tab's title or icon in `@tabs` keeps the tabs and each tab's stack. Tabs are keyed by route.
 - Two transitions in the same tick each get their own history entry, and a back or forward the browser made is told
   apart by its transition, not by a flag another transition could see.
 - A page an animated back takes off stays rendered until NativeScript says it left (`navigatedFrom`), or a second, so

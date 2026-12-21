@@ -502,6 +502,83 @@ describe('the routing tree: tabs', () => {
     expect(firstItem.properties.get('title')).toBe('Feed (4)');
   });
 
+  const reactive = { ...modules, './templates/app.gts': { default: ReactiveAppTemplate } };
+  const itemTitles = (tabs: TabsNav): unknown[] =>
+    app!.controller
+      .tabViewOf(tabs)!
+      .childNodes.map((item) => (item as unknown as { properties: Map<string, unknown> }).properties.get('title'));
+
+  it('adds a tab to @tabs after render, keeping the other tabs’ stacks', async () => {
+    await start({ url: '/', modules: reactive });
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.visit('/app/team/9');
+    await app!.visit('/app/feed/posts/3');
+    const tabs = tabsOf();
+    expect(tabs.tabs).toEqual(['app.feed', 'app.team']);
+    const post = tabs.branch('app.feed').top!;
+    const member = childStack(tabs.branch('app.team').top!).top!;
+
+    store(app!).hiddenTabs = [];
+    await app!.settled();
+
+    expect(tabsOf()).toBe(tabs);
+    expect(tabs.tabs).toEqual(['app.feed', 'app.settings', 'app.team']);
+    expect(itemTitles(tabs)).toEqual(['Feed', 'Settings', 'Team']);
+    expect(tabs.branch('app.feed').top).toBe(post);
+    expect(childStack(tabs.branch('app.team').top!).top).toBe(member);
+    expect(tabs.branch('app.settings').entries).toEqual([]);
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(0);
+
+    await app!.selectTab('app.settings');
+    expect(app!.router.currentURL).toBe('/app/settings');
+    expect(app!.find('#title').text).toBe('Settings');
+    await app!.selectTab('app.team');
+    expect(app!.router.currentURL).toBe('/app/team/9');
+    expect(app!.find('#title').text).toBe('member 9');
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('removes a tab that isn’t active: its pages are released, the selected tab stays', async () => {
+    await start({ url: '/app/settings', modules: reactive });
+    await app!.visit('/app/team/9');
+    const tabs = tabsOf();
+    const settings = tabs.branch('app.settings').top!;
+    expect(app!.controller.pageOf(settings)).toBeDefined();
+
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.settled();
+
+    expect(tabs.tabs).toEqual(['app.feed', 'app.team']);
+    expect(tabs.branches.has('app.settings')).toBe(false);
+    expect(app!.controller.pageOf(settings)).toBeUndefined();
+    expect(tabs.active).toBe('app.team');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(1);
+    expect(app!.router.currentURL).toBe('/app/team/9');
+
+    await app!.selectTab('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed');
+    await app!.selectTab('app.team');
+    expect(app!.find('#title').text).toBe('member 9');
+    expect(app!.controller.errors).toEqual([]);
+  });
+
+  it('removes the active tab: the first tab takes over, and the router goes where it was', async () => {
+    await start({ url: '/app/feed/posts/3', modules: reactive });
+    await app!.selectTab('app.settings');
+    const tabs = tabsOf();
+    const settings = tabs.branch('app.settings').top!;
+
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.settled();
+
+    expect(tabs.active).toBe('app.feed');
+    expect(app!.controller.tabViewOf(tabs)!.properties.get('selectedIndex')).toBe(0);
+    expect(app!.router.currentURL).toBe('/app/feed/posts/3');
+    expect(app!.find('#title').text).toBe('post 3');
+    expect(app!.controller.pageOf(settings)).toBeUndefined();
+    expect(app!.controller.errors).toEqual([]);
+  });
+
   it('waits to revert a tab tap stopped by an async guard before settled() resolves', async () => {
     class AsyncBlockedSettingsRoute extends Route {
       async beforeModel(transition: Transition): Promise<void> {

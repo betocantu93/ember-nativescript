@@ -215,6 +215,10 @@ A back at the root of a tab other than the first goes to the first tab, as React
 browser's history when the entry before is that tab). iOS has no back button, and its swipe is the Frame's own: it
 leaves the tabs' page. `<Tabs @backBehavior='none' />` leaves the tabs' page from any tab.
 
+`@tabs` can change after render (a tab only signed-in people see): the other tabs keep their stacks, a new tab starts
+empty, and a tab that goes releases its pages. When the shown tab goes, the first tab takes over, as a back to it would.
+The browser's history keeps that tab's entries, so its routes should redirect once it's gone.
+
 ### A deep link into a nested stack, and back at each level
 
 `/projects/3/board/cards/9` is four levels deep: the root stack, the Projects tab's stack, project 3's Board tab's
@@ -372,7 +376,7 @@ go back to shows at once, with the model it had.
   inspector shows the read in flight).
 - `<Link>` and an active-link state; error pages (a failed transition stays on the page).
 - Rapid transitions in the same tick may share one history entry.
-- `@tabs` changing after render; slide direction on the browser's back and forward.
+- Slide direction on the browser's back and forward.
   :::
 
 ::: danger Only a device can tell

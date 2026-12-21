@@ -66,6 +66,8 @@ export interface Item {
 export class Store extends Service {
   fetches: Record<string, number> = {};
   @tracked feedTitle = 'Feed';
+  /** Tabs ReactiveAppTemplate leaves out. */
+  @tracked hiddenTabs: string[] = [];
 
   find(type: string, id: string): Item {
     this.fetches[type] = (this.fetches[type] ?? 0) + 1;
@@ -254,11 +256,12 @@ export class ReactiveAppTemplate extends Component<{ Args: Page<Item>['Args'] }>
   @service declare store: Store;
 
   get tabs(): TabSpec[] {
-    return [
+    const tabs = [
       { route: 'app.feed', title: this.store.feedTitle },
       { route: 'app.settings', title: 'Settings' },
       { route: 'app.team', title: 'Team' },
     ];
+    return tabs.filter((tab) => !this.store.hiddenTabs.includes(tab.route));
   }
 
   <template>

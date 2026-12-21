@@ -7,7 +7,7 @@ import { FakeHistory, isTreeState } from '../src/routing/history.ts';
 import { startTreeApplication, type TreeTestApp } from '../src/routing/testing.ts';
 import { focusedKeyOf, type NavSnap, type StackNav, type TabsNav, type TreeEntry } from '../src/routing/tree.ts';
 import type { FakeView } from '../src/fake-adapter.ts';
-import { modules, store, TodoRoute } from './routing-fixtures.gts';
+import { modules, ReactiveAppTemplate, store, TodoRoute } from './routing-fixtures.gts';
 
 let app: TreeTestApp | undefined;
 afterEach(() => {
@@ -366,6 +366,23 @@ describe('the routing tree on the web: history', () => {
     expect(app!.router.currentURL).toBe('/search');
     expect(history.urls.slice(-1)).toEqual(['/search']);
     expect(history.log.at(-1)?.method).toBe('push');
+  });
+
+  it('removing the active tab goes back to the first tab’s history entry', async () => {
+    const history = new FakeHistory('/');
+    await start(history, { modules: { ...modules, './templates/app.gts': { default: ReactiveAppTemplate } } });
+    await app!.visit('/app/feed/posts/3');
+    await app!.selectTab('app.settings');
+    expect(history.urls).toEqual(['/', '/app/feed/posts/3', '/app/settings']);
+
+    store(app!).hiddenTabs = ['app.settings'];
+    await app!.settled();
+    const tabs = app!.controller.root.top!.child as TabsNav;
+    expect(tabs.active).toBe('app.feed');
+    expect(app!.router.currentURL).toBe('/app/feed/posts/3');
+    // The feed tab's page was the entry before: the browser goes back to it rather than piling one on.
+    expect(history.index).toBe(1);
+    expect(app!.controller.errors).toEqual([]);
   });
 
   it('preserves the previous history entry when a guard aborts browserBack', async () => {

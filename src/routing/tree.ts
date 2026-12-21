@@ -122,14 +122,36 @@ export class TabsNav {
   readonly branches = new Map<string, StackNav>();
   backBehavior: TabsBackBehavior = 'firstTab';
 
+  /** The tabs' routes, in order. */
+  tabs: readonly string[];
+
   constructor(
     public owner: TreeEntry,
-    /** The tabs' routes, in order. */
-    readonly tabs: readonly string[],
+    tabs: readonly string[],
   ) {
     if (tabs.length === 0) throw new Error('[ember-nativescript] <Tabs> needs at least one tab.');
+    this.tabs = tabs;
     this.active = tabs[0]!;
     for (const route of tabs) this.branches.set(route, new StackNav(undefined, { tabs: this, route }));
+  }
+
+  /**
+   * Changes the tabs, as `@tabs` changed: a new tab gets an empty stack, the others keep theirs. Returns the stacks of
+   * the tabs that went, for their pages to be released. `active` is left as it was, for the caller to move.
+   */
+  retab(routes: readonly string[]): StackNav[] {
+    if (routes.length === 0) throw new Error('[ember-nativescript] <Tabs> needs at least one tab.');
+    const removed: StackNav[] = [];
+    for (const [route, branch] of this.branches) {
+      if (routes.includes(route)) continue;
+      this.branches.delete(route);
+      removed.push(branch);
+    }
+    for (const route of routes) {
+      if (!this.branches.has(route)) this.branches.set(route, new StackNav(undefined, { tabs: this, route }));
+    }
+    this.tabs = [...routes];
+    return removed;
   }
 
   branch(route: string): StackNav {

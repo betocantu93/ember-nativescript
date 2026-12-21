@@ -145,12 +145,12 @@ Ember router, plus a **Chromium check of the web host**. Nothing ran on a phone.
 | File                                   | Tests | What                                                                       |
 | -------------------------------------- | ----: | -------------------------------------------------------------------------- |
 | `tests/routing-unit.test.ts`           |    21 | the pure tree: plans, pops, tabs, back targets, snapshots, diffs, prefixes |
-| `tests/routing-tree.test.ts`           |    36 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
-| `tests/routing-web.test.ts`            |    23 | the app with a FakeHistory: history, back/forward, reload, links           |
+| `tests/routing-tree.test.ts`           |    44 | the app on fake Frames: stacks, nesting, tabs, modals, errors              |
+| `tests/routing-web.test.ts`            |    26 | the app with a FakeHistory: history, back/forward, reload, links           |
 | `tests/routing-ember-contract.test.ts` |    13 | one test per Ember assumption                                              |
 | `tests/routing-showcase.test.ts`       |    11 | the showcase app's cases (examples/routing-showcase), with a FakeHistory   |
 
-Results per ember-source (the whole suite: 171 tests in the main config, 104 of them the routing tree's, plus 3 in the
+Results per ember-source (the whole suite: 182 tests in the main config, 115 of them the routing tree's, plus 3 in the
 template config), with `pnpm try:ember <version>`:
 
 | ember-source  | Result   |
@@ -202,7 +202,6 @@ Building it found, and fixed:
 - Provisional loading pages (phase 2).
 - `<Link>`, error substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser
   back/forward.
-- Adding or removing tabs in `@tabs` after render (title and icon updates keep the existing tab stacks intact).
 
 ### Only a device can tell
 

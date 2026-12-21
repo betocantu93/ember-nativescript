@@ -58,15 +58,14 @@ const attach = setModifierManager(
       const [tabs] = args.positional as [readonly TabSpec[]];
       const nextRoutes = routesOf(tabs);
       const options = { backBehavior: args.named.backBehavior };
-      // Updating a tab's title or icon keeps the TabsNav and every tab's stack intact.
+      // A tab's title or icon changed: only the options may have.
       if (sameRoutes(state.routes, nextRoutes)) {
         state.handle?.update(options);
         return;
       }
-      state.handle?.detach();
+      // Tabs that came or went: the others keep their stacks.
       state.routes = nextRoutes;
-      const native = state.element as unknown as NativeElement;
-      state.handle = NavigationController.for(native.ownerDocument).attachTabs(native, nextRoutes, options);
+      state.handle?.update(options, nextRoutes);
     },
     destroyModifier(state: AttachState) {
       state.handle?.detach();

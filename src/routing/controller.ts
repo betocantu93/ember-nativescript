@@ -85,7 +85,8 @@ interface NavigatedData {
 
 interface TabsBinding {
   element: NativeElement;
-  hosts: FrameHost[];
+  /** Each tab's frame, by its element: which tab a selected index is, while items come and go. */
+  routeOf: Map<NativeElement, string>;
 }
 
 export interface TabsOptions {
@@ -94,7 +95,8 @@ export interface TabsOptions {
 
 /** What `<Tabs>` holds of the tabs it attached. */
 export interface TabsHandle {
-  update(options: TabsOptions): void;
+  /** New options; with `routes`, the tabs changed: the frames for them are rendered. */
+  update(options: TabsOptions, routes?: readonly string[]): void;
   detach(): void;
 }
 
@@ -108,6 +110,12 @@ const REWIND_TIMEOUT = 1000;
 const POP_RELEASE_TIMEOUT = 1000;
 
 /** The keys of the history entries before this one, oldest first: none from a state an older version wrote. */
+/** A `<Tabs>`'s frames, one per `<tabViewItem>`, in order. */
+const framesOf = (element: NativeElement): NativeElement[] =>
+  element.childNodes
+    .filter((node): node is NativeElement => (node as NativeElement).localName === 'tabViewItem')
+    .map((item) => item.childNodes.find((node) => (node as NativeElement).localName === 'frame') as NativeElement);
+
 const trailOf = (state: TreeHistoryState): string[] =>
   Array.isArray(state.trail) ? state.trail.filter((key): key is string => typeof key === 'string') : [];
 
@@ -566,36 +574,91 @@ export class NavigationController {
   /** A `<Tabs />` rendered in an entry's page, with a frame per tab, in the order of `routes`. */
   attachTabs(element: NativeElement, routes: string[], options: TabsOptions = {}): TabsHandle {
     const { entry, page } = this.#owning(element);
-    const frames = element.childNodes
-      .filter((node): node is NativeElement => (node as NativeElement).localName === 'tabViewItem')
-      .map((item) => item.childNodes.find((node) => (node as NativeElement).localName === 'frame') as NativeElement);
-    if (frames.length !== routes.length || frames.some((frame) => !frame)) {
-      throw new Error('[ember-nativescript] <Tabs> needs a <tabViewItem> with a <frame> for each tab.');
-    }
     const tabs = new TabsNav(entry, routes);
     tabs.backBehavior = options.backBehavior ?? 'firstTab';
-    const hosts = frames.map((frame) => this.#frameHost(frame));
-    routes.forEach((route, index) => this.#hosts.set(tabs.branch(route), hosts[index]!));
-    this.#tabs.set(tabs, { element, hosts });
+    const binding: TabsBinding = { element, routeOf: new Map() };
+    this.#tabs.set(tabs, binding);
+    this.#bindFrames(tabs, binding);
     // The selectedIndex property's change event: NativeScript raises it for a tap (and for a set, which finds the tab
-    // already active); the web adapter raises it for a click.
+    // already active, or for items that came or went); the web adapter raises it for a click. The index is read
+    // against the items as they are, which a render that changes the tabs updates before the tree hears of it.
     const onSelected = (data: unknown): void => {
       const { value, newIndex } = data as { value?: unknown; newIndex?: number };
       const index = typeof value === 'number' ? value : newIndex;
-      const route = index === undefined ? undefined : routes[index];
+      const frames = framesOf(element);
+      // Items that came or went (NativeScript clamps the index as they go): the tree's update selects the tab.
+      if (frames.length !== tabs.tabs.length || frames.some((frame) => !binding.routeOf.has(frame))) return;
+      const route = index === undefined ? undefined : binding.routeOf.get(frames[index]!);
       if (route !== undefined && route !== tabs.active) this.#tabTapped(tabs, route);
     };
     element.addEventListener('selectedIndexChange', onSelected);
     const detach = this.#attach(entry, page, tabs);
+    let wanted: readonly string[] | undefined;
+    let detached = false;
     return {
-      update(next) {
+      update: (next, nextRoutes) => {
         tabs.backBehavior = next.backBehavior ?? 'firstTab';
+        if (!nextRoutes) return;
+        // After this render: the router may have to move, which a render mustn't start.
+        const queued = wanted !== undefined;
+        wanted = nextRoutes;
+        if (queued) return;
+        queueMicrotask(() => {
+          const routes = wanted!;
+          wanted = undefined;
+          if (detached || entry.child !== tabs) return;
+          try {
+            this.#retab(tabs, binding, routes);
+          } catch (error) {
+            this.#fail(error);
+          }
+        });
       },
       detach() {
+        detached = true;
         element.removeEventListener('selectedIndexChange', onSelected);
         detach();
       },
     };
+  }
+
+  // Each tab's frame, in order, to its stack: the ones already bound keep their hosts.
+  #bindFrames(tabs: TabsNav, binding: TabsBinding): void {
+    const frames = framesOf(binding.element);
+    if (frames.length !== tabs.tabs.length || frames.some((frame) => !frame)) {
+      throw new Error('[ember-nativescript] <Tabs> needs a <tabViewItem> with a <frame> for each tab.');
+    }
+    binding.routeOf.clear();
+    tabs.tabs.forEach((route, index) => {
+      const frame = frames[index]!;
+      const branch = tabs.branch(route);
+      if (!this.#hosts.has(branch)) this.#hosts.set(branch, this.#frameHost(frame));
+      binding.routeOf.set(frame, route);
+    });
+  }
+
+  // `@tabs` changed: new tabs start empty, the tabs that went release their pages, the others keep their stacks. When
+  // the active tab went, the first tab takes over, and the router goes where it is. A history entry of a tab that went
+  // stays in the browser's history: an app that removes a tab redirects its routes.
+  #retab(tabs: TabsNav, binding: TabsBinding, routes: readonly string[]): void {
+    if (routes.length === tabs.tabs.length && routes.every((route, index) => route === tabs.tabs[index])) return;
+    for (const branch of tabs.retab(routes)) {
+      for (const entry of entriesIn(branch)) {
+        const root = this.#pages.get(entry);
+        if (entry.modal && root) this.#hosts.get(branch)?.closeModal(root.view, undefined);
+        this.#destroyPage(entry);
+      }
+      branch.entries = [];
+      this.#hosts.delete(branch);
+    }
+    this.#bindFrames(tabs, binding);
+    if (routes.includes(tabs.active)) {
+      binding.element.setProperty('selectedIndex', routes.indexOf(tabs.active));
+      return;
+    }
+    // As a back to the first tab: on the web, the entry before is often that tab's page, and the browser goes to it.
+    this.#select(tabs, routes[0]!);
+    this.#backToTab(tabs, routes[0]!);
   }
 
   #attach(entry: TreeEntry, page: NativeElement, nav: Nav): () => void {
@@ -660,7 +723,7 @@ export class NavigationController {
       .catch(() => undefined)
       .then(() => {
         const stopped = branch.entries.length === 0 || focusedLeaf(this.root)?.url !== this.router.currentURL;
-        if (tabs.active === route && stopped) this.#select(tabs, previous);
+        if (tabs.active === route && stopped && tabs.branches.has(previous)) this.#select(tabs, previous);
       });
     this.#work = this.#work.then(() => done);
   }
