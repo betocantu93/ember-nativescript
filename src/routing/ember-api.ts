@@ -126,38 +126,91 @@ export function queryOf(to: RouteInfo): Record<string, unknown> {
 }
 
 /** Whether a route name is a loading or error substate, which the tree doesn't show as a page of its own. */
-export const isSubstate = (name: string): boolean => /(^|[._-])(loading|error)$/.test(name);
+export const isSubstate = (name: string): boolean => /(^|[._])(loading|error)$/.test(name);
 
 export function lookupRoute(owner: ApplicationInstance, name: string): Route | undefined {
   return owner.lookup(`route:${name}`) as Route | undefined;
 }
 
+interface DeserializeEntry {
+  transition: unknown;
+  binding: boolean;
+  model: unknown;
+}
+
+interface DeserializeRecord {
+  original: (params: unknown, transition: unknown) => unknown;
+  hasOwn: boolean;
+  entries: DeserializeEntry[];
+}
+
+const deserializeRecords = new WeakMap<object, DeserializeRecord>();
+
+export interface KeptModels {
+  bind(transition: unknown): void;
+  restore(): void;
+}
+
 /**
  * Has the routes without dynamic segments among `levels` (an index, a tab's list) hand back the model their page kept,
- * for the transitions that start before the returned function runs, instead of running `model()` again.
- * `transitionTo(route, ...models)` only takes the models of dynamic segments; the router gets the others from
- * `Route#deserialize`, which calls `model()`. Returns the function that puts each route's own `deserialize` back.
+ * for the transition returned right after this call and bound with `bind(transition)`, instead of running `model()`
+ * again. Concurrent or redirected transitions still run the route's original `deserialize`, and overlapping calls
+ * restore in any order without leaving a stale wrapper behind.
  */
 export function keepModels(
   owner: ApplicationInstance,
   levels: ReadonlyArray<{ name: string; paramNames?: string[]; model?: unknown }>,
-): () => void {
-  const undo: Array<() => void> = [];
+): KeptModels {
+  const created: Array<{ route: Record<string, unknown>; record: DeserializeRecord; entry: DeserializeEntry }> = [];
   for (const level of levels) {
     if (level.paramNames?.length || level.model === undefined) continue;
-    const route = lookupRoute(owner, level.name) as { deserialize?: unknown } | undefined;
+    const route = lookupRoute(owner, level.name) as
+      (Record<string, unknown> & { deserialize?: (params: unknown, transition: unknown) => unknown }) | undefined;
     if (!route) continue;
     assert(typeof route.deserialize === 'function', `route:${level.name} has no deserialize() to give its model.`);
-    const own = Object.prototype.hasOwnProperty.call(route, 'deserialize') ? route.deserialize : undefined;
-    const model = level.model;
-    route.deserialize = () => model;
-    undo.push(() => {
-      if (own) route.deserialize = own;
-      else delete route.deserialize;
-    });
+    let record = deserializeRecords.get(route);
+    if (!record) {
+      record = {
+        original: route.deserialize,
+        hasOwn: Object.prototype.hasOwnProperty.call(route, 'deserialize'),
+        entries: [],
+      };
+      deserializeRecords.set(route, record);
+      const active = record;
+      route.deserialize = function (this: unknown, params: unknown, transition: unknown): unknown {
+        const hit = active.entries.find(
+          (entry) => (transition !== undefined && entry.transition === transition) || entry.binding,
+        );
+        if (hit) return hit.model;
+        return active.original.call(this, params, transition);
+      };
+    }
+    const entry: DeserializeEntry = { transition: undefined, binding: true, model: level.model };
+    record.entries.push(entry);
+    created.push({ route, record, entry });
   }
-  return () => {
-    for (const each of undo) each();
+  let restored = false;
+  return {
+    bind(transition: unknown): void {
+      for (const item of created) {
+        item.entry.transition = transition;
+        item.entry.binding = false;
+      }
+    },
+    restore(): void {
+      if (restored) return;
+      restored = true;
+      for (const { route, record, entry } of created) {
+        entry.binding = false;
+        const index = record.entries.indexOf(entry);
+        if (index !== -1) record.entries.splice(index, 1);
+        if (record.entries.length === 0) {
+          deserializeRecords.delete(route);
+          if (record.hasOwn) route.deserialize = record.original;
+          else delete route.deserialize;
+        }
+      }
+    },
   };
 }
 

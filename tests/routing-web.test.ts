@@ -1,17 +1,19 @@
 // The routing tree on the web, with a FakeHistory: each history entry keeps the tree's snapshot in its state; back,
 // forward and reload restore it; a link from outside (no state) opens on its shorter URLs.
-import { afterEach, describe, expect, it } from 'vitest';
+import type Transition from '@ember/routing/transition';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeHistory, isTreeState } from '../src/routing/history.ts';
 import { startTreeApplication, type TreeTestApp } from '../src/routing/testing.ts';
-import type { StackNav, TabsNav, TreeEntry } from '../src/routing/tree.ts';
+import { focusedKeyOf, type NavSnap, type StackNav, type TabsNav, type TreeEntry } from '../src/routing/tree.ts';
 import type { FakeView } from '../src/fake-adapter.ts';
-import { modules, store } from './routing-fixtures.gts';
+import { modules, store, TodoRoute } from './routing-fixtures.gts';
 
 let app: TreeTestApp | undefined;
 afterEach(() => {
   app?.destroy();
   app = undefined;
+  vi.restoreAllMocks();
 });
 
 const start = async (history: FakeHistory, options: Parameters<typeof startTreeApplication>[0] = {}) =>
@@ -226,6 +228,200 @@ describe('the routing tree on the web: history', () => {
     expect(history.listenerCount).toBe(1);
     app!.destroy();
     app = undefined;
+    expect(history.listenerCount).toBe(0);
+  });
+
+  it('queues concurrent history writes during rewind and clears #writing for later rewinds', async () => {
+    class DeferredGoHistory extends FakeHistory {
+      goCalls: number[] = [];
+      #pending: Array<() => void> = [];
+      override go(delta: number): void {
+        this.goCalls.push(delta);
+        this.#pending.push(() => super.go(delta));
+      }
+      flushGo(): void {
+        for (const fn of this.#pending.splice(0)) fn();
+      }
+    }
+
+    const history = new DeferredGoHistory('/');
+    await start(history);
+    await app!.visit('/projects/3');
+    await app!.visit('/projects/3/tasks/5');
+
+    // replaceWith closes project 3's nested stack -> triggers #rewind while DeferredGoHistory holds go().
+    const replacing = app!.replaceWith('/todos/2');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(history.goCalls).toEqual([-2]);
+
+    // A second write arrives while #rewind is still pending.
+    const visiting = app!.visit('/search');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    history.flushGo();
+    await Promise.all([replacing, visiting]);
+    await app!.settled();
+
+    expect(history.urls).toEqual(['/', '/todos/2', '/search']);
+
+    // #writing must have cleared: another replaceWith closing a nested stack still rewinds.
+    await app!.visit('/projects/4');
+    await app!.visit('/projects/4/tasks/6');
+    const secondReplace = app!.replaceWith('/todos/3');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(history.goCalls).toEqual([-2, -2]);
+    history.flushGo();
+    await secondReplace;
+    await app!.settled();
+    expect(history.urls).toEqual(['/', '/todos/2', '/search', '/todos/3']);
+  });
+
+  it('rewinds a nested layout on replaceWith without leaving its steps in history', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/projects/3');
+    await app!.visit('/projects/3/tasks/5');
+    await app!.replaceWith('/todos/1');
+
+    expect(history.urls).toEqual(['/', '/todos/1']);
+    await app!.browserBack();
+    expect(app!.router.currentURL).toBe('/');
+    await app!.browserForward();
+    expect(app!.router.currentURL).toBe('/todos/1');
+  });
+
+  it('handles rapid browserBack calls without pushing history', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/todos/1');
+    await app!.visit('/todos/2');
+    const beforeCount = history.log.length;
+
+    history.back();
+    history.back();
+    await Promise.resolve();
+    await app!.settled();
+
+    expect(app!.router.currentURL).toBe('/');
+    expect(history.index).toBe(0);
+    expect(history.urls).toEqual(['/', '/todos/1', '/todos/2']);
+    expect(history.log.slice(beforeCount).every((entry) => entry.method === 'replace')).toBe(true);
+  });
+
+  it('still pushes a normal visit started while an async browserBack is in flight', async () => {
+    let releaseBack: (() => void) | undefined;
+    class SlowTodoRoute extends TodoRoute {
+      override async model(params: { todo_id: string }) {
+        if (params.todo_id === '1') {
+          await new Promise<void>((resolve) => {
+            releaseBack = resolve;
+          });
+        }
+        return super.model(params);
+      }
+    }
+
+    const history = new FakeHistory('/');
+    await start(history, { modules: { ...modules, './routes/todos/todo.ts': { default: SlowTodoRoute } } });
+    // Visit /todos/1 (needs releaseBack), then /todos/2, reload so /todos/1 is a placeholder on back.
+    const first = app!.visit('/todos/1');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    releaseBack!();
+    await first;
+    await app!.visit('/todos/2');
+    await reload();
+
+    history.back();
+    await Promise.resolve();
+    // While /todos/1 placeholder is loading from popstate, user triggers a normal visit to /search.
+    const forwardVisit = app!.visit('/search');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    releaseBack?.();
+    await forwardVisit;
+    await app!.settled();
+
+    expect(app!.router.currentURL).toBe('/search');
+    expect(history.urls.slice(-1)).toEqual(['/search']);
+    expect(history.log.at(-1)?.method).toBe('push');
+  });
+
+  it('preserves the previous history entry when a guard aborts browserBack', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+    await app!.visit('/todos/1');
+    const homeEntry = { ...history.entries[0]! };
+
+    const refuse = (transition: Transition): void => transition.abort();
+    app!.router.on('routeWillChange', refuse);
+    await app!.browserBack();
+    app!.router.off('routeWillChange', refuse);
+    await app!.settled();
+
+    expect(app!.router.currentURL).toBe('/todos/1');
+    expect(history.entries[0]!.url).toBe(homeEntry.url);
+    expect((history.entries[0]!.state as { key: string }).key).toBe((homeEntry.state as { key: string }).key);
+    expect(history.url).toBe('/todos/1');
+  });
+
+  it('keeps every history entry url consistent with its snapshot during rapid transitions', async () => {
+    const history = new FakeHistory('/');
+    await start(history);
+
+    const p1 = app!.visit('/todos/1');
+    const p2 = app!.visit('/todos/2');
+    await Promise.all([p1, p2]);
+    await app!.settled();
+
+    const focusedUrlOf = (snap: NavSnap): string | undefined => {
+      let current: NavSnap | undefined = snap;
+      let lastUrl: string | undefined;
+      while (current) {
+        const stack = current.kind === 'stack' ? current : current.branches[current.active];
+        const top = stack?.entries.at(-1);
+        if (!top) break;
+        lastUrl = top.url;
+        current = top.child;
+      }
+      return lastUrl;
+    };
+
+    for (const entry of history.entries) {
+      if (!isTreeState(entry.state)) continue;
+      expect(entry.url).toBe(focusedUrlOf(entry.state.tree));
+      expect(entry.state.key).toBe(
+        entry.state.tree.kind === 'stack' && entry.state.tree.entries.length
+          ? focusedKeyOf({
+              key: entry.state.tree.entries.at(-1)!.key,
+              child: undefined,
+              seed: entry.state.tree.entries.at(-1)!.child,
+            } as unknown as TreeEntry)
+          : entry.state.key,
+      );
+    }
+    expect(app!.router.currentURL).toBe('/todos/2');
+    expect(history.url).toBe('/todos/2');
+  });
+
+  it('does not double-visit / when deep-linking to / with query params', async () => {
+    const history = new FakeHistory('/?tab=notes');
+    await start(history);
+    expect(history.urls).toEqual(['/?tab=notes']);
+    expect(app!.urls).toEqual(['/?tab=notes']);
+  });
+
+  it('stops walking deep-link prefixes when an intermediate prefix redirects elsewhere', async () => {
+    const history = new FakeHistory('/guarded/extra');
+    await start(history);
+    expect(app!.router.currentURL).toBe('/todos');
+    expect(app!.urls).toEqual(['/', '/todos']);
+  });
+
+  it('cleans up the history listener if startTreeApplication fails during startup', async () => {
+    const history = new FakeHistory('/', {
+      app: 'ember-nativescript',
+      key: 'bad-root',
+      tree: { kind: 'tabs', active: 'a', branches: {} },
+    });
+    await expect(start(history)).rejects.toThrow("A history state whose root isn't a stack.");
     expect(history.listenerCount).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 // The navigation tree on its own: plain data and pure decisions, no Ember, no views.
 import { describe, expect, it } from 'vitest';
 
+import { FrameNavigationHost } from '../src/frame-host.ts';
 import { FakeHistory, isTreeState } from '../src/routing/history.ts';
 import {
   activeStack,
@@ -248,5 +249,56 @@ describe('FakeHistory', () => {
     expect(history.url).toBe('/d');
     // A copy each time, as history.state is.
     expect(history.state).not.toBe(history.state);
+  });
+});
+
+describe('FrameNavigationHost', () => {
+  it('backTo disables animation on currentEntry (outgoing) without mutating the target entry', () => {
+    const targetPage = {} as never;
+    const targetEntry = { resolvedPage: targetPage, entry: { animated: true } };
+    const currentEntry = { animated: true, backstackVisible: true };
+    const goneBack: unknown[] = [];
+    const frame = {
+      backStack: [targetEntry],
+      currentEntry,
+      goBack(entry: unknown) {
+        goneBack.push(entry);
+      },
+    };
+    const host = new FrameNavigationHost(frame as never);
+    host.backTo(targetPage, { animated: false });
+    expect(currentEntry.animated).toBe(false);
+    expect(targetEntry.entry.animated).toBe(true);
+    expect(goneBack).toEqual([targetEntry]);
+  });
+
+  it('replace marks queued forward navigation entry non-backstack-visible before currentEntry', () => {
+    const currentEntry = { backstackVisible: true };
+    const queuedEntry = { backstackVisible: true };
+    const navigated: unknown[] = [];
+    const frame = {
+      currentEntry,
+      _navigationQueue: [{ isBackNavigation: false, entry: { entry: queuedEntry } }],
+      navigate(options: unknown) {
+        navigated.push(options);
+      },
+    };
+    const host = new FrameNavigationHost(frame as never);
+    host.replace({} as never, { animated: true, clearHistory: false, backstackVisible: true });
+    expect(queuedEntry.backstackVisible).toBe(false);
+    expect(currentEntry.backstackVisible).toBe(true);
+    expect(navigated).toHaveLength(1);
+  });
+
+  it('replace falls back to currentEntry when no forward navigation is queued', () => {
+    const currentEntry = { backstackVisible: true };
+    const frame = {
+      currentEntry,
+      _navigationQueue: [],
+      navigate() {},
+    };
+    const host = new FrameNavigationHost(frame as never);
+    host.replace({} as never, { animated: false, clearHistory: false, backstackVisible: true });
+    expect(currentEntry.backstackVisible).toBe(false);
   });
 });

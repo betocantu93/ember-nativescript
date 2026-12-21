@@ -1,6 +1,7 @@
 // An app on the routing tree, for tests/routing-*.test.ts: stacks in stacks, tabs with stacks, a layout in a tab,
 // dynamic segments that count their fetches, a modal route, query params, a redirect, an abort, and a layout that
 // forgot its <Stack />.
+import Component from '@glimmer/component';
 import type { TOC } from '@ember/component/template-only';
 import { on } from '@ember/modifier';
 import { tracked } from '@glimmer/tracking';
@@ -64,6 +65,7 @@ export interface Item {
 /** The app's data: counts each fetch, by type, to check a back doesn't fetch again. */
 export class Store extends Service {
   fetches: Record<string, number> = {};
+  @tracked feedTitle = 'Feed';
 
   find(type: string, id: string): Item {
     this.fetches[type] = (this.fetches[type] ?? 0) + 1;
@@ -242,6 +244,26 @@ export const AppTemplate: TOC<Page<Item>> = <template>
   <actionBar title='App' />
   <Tabs @tabs={{TABS}} />
 </template>;
+
+export class ReactiveAppTemplate extends Component<{ Args: Page<Item>['Args'] }> {
+  @service declare store: Store;
+
+  get tabs(): TabSpec[] {
+    return [
+      { route: 'app.feed', title: this.store.feedTitle },
+      { route: 'app.settings', title: 'Settings' },
+      { route: 'app.team', title: 'Team' },
+    ];
+  }
+
+  <template>
+    <actionBar title='App' />
+    <Tabs @tabs={{this.tabs}} />
+  </template>
+}
+
+export const OutletTemplate = <template>{{outlet}}</template>;
+export const DoubleStackTemplate = <template><Stack /><Stack /></template>;
 
 export const FeedTemplate: TOC<Page<Item>> = <template>
   <actionBar title='Feed' />

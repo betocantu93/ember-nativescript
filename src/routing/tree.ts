@@ -41,7 +41,7 @@ export type NavSnap = StackSnap | TabsSnap;
 
 let lastKey = 0;
 /** A key unique in this tab of the browser: a reload's snapshot keeps the keys it had. */
-export const newKey = (): string => `e${Date.now().toString(36)}${(++lastKey).toString(36)}`;
+export const newKey = (): string => `e${Date.now().toString(36)}-${(++lastKey).toString(36)}`;
 
 export type EntryStatus = 'ready' | 'placeholder';
 
@@ -314,6 +314,23 @@ export function diffStack(stack: StackNav, snap: StackSnap): { keep: number; add
     keep++;
   }
   return { keep, add: snap.entries.slice(keep) };
+}
+
+/** Every entry key present anywhere in `snap`. */
+export function keysInSnap(snap: NavSnap): Set<string> {
+  const keys = new Set<string>();
+  const collect = (nav: NavSnap): void => {
+    if (nav.kind === 'stack') {
+      for (const entry of nav.entries) {
+        keys.add(entry.key);
+        if (entry.child) collect(entry.child);
+      }
+    } else {
+      for (const branch of Object.values(nav.branches)) collect(branch);
+    }
+  };
+  collect(snap);
+  return keys;
 }
 
 /** Checks a value read from `history.state` is a snapshot this code wrote. */

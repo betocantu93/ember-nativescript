@@ -48,6 +48,7 @@ import {
   focusedKeyOf,
   focusedLeaf,
   focusedPath,
+  keysInSnap,
   type Nav,
   type NavSnap,
   planStack,
@@ -67,6 +68,7 @@ interface Context {
   animated: boolean;
   /** Written to history with replaceState: the first screen, or a back or forward the browser already made. */
   replaceHistory: boolean;
+  seq: number;
 }
 
 interface Pending {
@@ -89,6 +91,8 @@ const controllers = new WeakMap<NativeDocument, NavigationController>();
 const TRAIL = 50;
 /** How long a rewind waits for its popstate before it writes anyway. */
 const REWIND_TIMEOUT = 1000;
+/** How long an animated pop waits for `navigatedFrom` before releasing its page anyway. */
+const POP_RELEASE_TIMEOUT = 1000;
 
 /** The keys of the history entries before this one, oldest first: none from a state an older version wrote. */
 const trailOf = (state: TreeHistoryState): string[] =>
@@ -142,14 +146,19 @@ export class NavigationController {
 
   readonly #hosts = new WeakMap<StackNav, FrameHost>();
   readonly #pages = new Map<TreeEntry, NativeRoot>();
+  readonly #pageListeners = new WeakMap<TreeEntry, { element: NativeElement; off: () => void }>();
+  readonly #releasing = new Set<() => void>();
   readonly #entryOf = new WeakMap<NativeElement, TreeEntry>();
   readonly #navs = new WeakMap<TreeEntry, EntryNavigation>();
   readonly #pending = new Map<TreeEntry, Pending>();
   readonly #tabs = new WeakMap<TabsNav, TabsBinding>();
+  /** Transitions started by a browser popstate: their history entry is already there. */
+  readonly #popTransitions = new WeakSet<object>();
   #animate = true;
-  /** Set while a transition the browser's back or forward started runs: its history entry is already there. */
-  #fromPop = false;
+  #startingPop = false;
   #first = true;
+  #reconcileSeq = 0;
+  #historyWritten = false;
   /** Counts the router's transitions, so a follow knows when another one (a redirect) took over from it. */
   #transitions = 0;
   #work: Promise<unknown> = Promise.resolve();
@@ -184,18 +193,20 @@ export class NavigationController {
   // Router → tree ---------------------------------------------------------------------------------------------------
 
   onRouteWillChange = (transition: Transition): void => {
-    if (!transition.isIntermediate) this.location.lastMethod = undefined;
+    if (transition.isIntermediate || transition.isAborted) return;
+    this.location.lastMethod = undefined;
     this.#transitions++;
   };
 
   onRouteDidChange = (transition: Transition): void => {
     // A handled error (an error substate) sends routeDidChange for the transition rolled back: nothing moved.
     if (transition.isIntermediate || transition.isAborted || !transition.to) return;
-    this.reconcile(transition.to as Parameters<typeof chainOf>[0]);
+    const replaceHistory = this.#startingPop || this.#popTransitions.has(transition);
+    this.reconcile(transition.to as Parameters<typeof chainOf>[0], { replaceHistory });
   };
 
   /** Shows the router's destination: the chain of routes `to` ends. */
-  reconcile(to: Parameters<typeof chainOf>[0] | null | undefined): void {
+  reconcile(to: Parameters<typeof chainOf>[0] | null | undefined, options?: { replaceHistory?: boolean }): void {
     if (!to) return;
     if (isSubstate(to.name)) return;
     try {
@@ -205,7 +216,8 @@ export class NavigationController {
         query: queryOf(to),
         url: this.router.currentURL ?? '/',
         animated: this.#animate && !this.#first,
-        replaceHistory: this.#first || this.#fromPop,
+        replaceHistory: this.#first || Boolean(options?.replaceHistory),
+        seq: ++this.#reconcileSeq,
       };
       this.#first = false;
       this.#reconcileStack(this.root, chain, context);
@@ -297,7 +309,8 @@ export class NavigationController {
       await Promise.resolve();
       this.#flush();
       for (const entry of waiting) {
-        if (!this.#pending.has(entry)) continue;
+        const pending = this.#pending.get(entry);
+        if (!pending || pending.context.seq > context.seq) continue;
         this.#pending.delete(entry);
         const template = templateNameOf(this.instance, entry.route);
         this.#fail(
@@ -308,7 +321,7 @@ export class NavigationController {
         );
       }
     }
-    this.#writeHistory(context);
+    if (context.seq === this.#reconcileSeq) this.#writeHistory(context);
   }
 
   #flush(): void {
@@ -358,11 +371,15 @@ export class NavigationController {
     }
     this.renders++;
     this.#pages.set(entry, root);
+    let off = (): void => {};
     if (!entry.modal) {
-      element.addEventListener('navigatedFrom', (data: unknown) => {
+      const onNavigatedFrom = (data: unknown): void => {
         if ((data as NavigatedData).isBackNavigation) this.#leftNatively(entry);
-      });
+      };
+      element.addEventListener('navigatedFrom', onNavigatedFrom);
+      off = () => element.removeEventListener('navigatedFrom', onNavigatedFrom);
     }
+    this.#pageListeners.set(entry, { element, off });
     return root;
   }
 
@@ -405,7 +422,14 @@ export class NavigationController {
 
   #replace(stack: StackNav, entry: TreeEntry, animated: boolean): void {
     const old = replaceTop(stack, entry);
-    const root = this.#render(entry);
+    let root: NativeRoot;
+    try {
+      root = this.#render(entry);
+    } catch (error) {
+      if (old) replaceTop(stack, old);
+      else popTo(stack, stack.entries.length - 2);
+      throw error;
+    }
     const host = this.#host(stack);
     const options = { animated, clearHistory: false, backstackVisible: true };
     if (old?.modal) host.closeModal(this.#pages.get(old)!.view, undefined);
@@ -430,16 +454,71 @@ export class NavigationController {
     const removed = popTo(stack, index);
     const host = this.#host(stack);
     for (const entry of removed) {
-      if (entry.modal) host.closeModal(this.#pages.get(entry)!.view, undefined);
+      if (entry.modal) {
+        const root = this.#pages.get(entry);
+        if (root) host.closeModal(root.view, undefined);
+      }
     }
     const pages = removed.filter((entry) => !entry.modal);
-    const top = stack.top;
-    if (pages.length === 1) host.back();
-    else if (pages.length > 1 && top) {
-      if (host.backTo) host.backTo(this.#pages.get(top)!.view, { animated });
-      else for (let count = 0; count < pages.length; count++) host.back();
+    const topPage = animated && pages.length > 0 ? pages[0] : undefined;
+    for (const entry of removed) {
+      if (entry !== topPage) this.#release(entry);
     }
-    for (const entry of removed) this.#release(entry);
+    let finishRelease: (() => void) | undefined;
+    if (topPage) {
+      const detached = this.#detachRelease(topPage);
+      if (detached) {
+        let done = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const onNavigatedFrom = (): void => finish();
+        const finish = (): void => {
+          if (done) return;
+          done = true;
+          if (timer !== undefined) clearTimeout(timer);
+          this.#releasing.delete(finish);
+          detached.element.removeEventListener('navigatedFrom', onNavigatedFrom);
+          for (const root of detached.roots) root.destroy();
+        };
+        finishRelease = finish;
+        this.#releasing.add(finish);
+        detached.element.addEventListener('navigatedFrom', onNavigatedFrom);
+        timer = setTimeout(finish, POP_RELEASE_TIMEOUT);
+        (timer as { unref?: () => void }).unref?.();
+      }
+    }
+    const target = [...stack.entries].reverse().find((entry) => !entry.modal);
+    try {
+      if (pages.length === 1) host.back();
+      else if (pages.length > 1) {
+        if (target && host.backTo) host.backTo(this.#pages.get(target)!.view, { animated });
+        else for (let count = 0; count < pages.length; count++) host.back();
+      }
+    } catch (error) {
+      finishRelease?.();
+      throw error;
+    }
+  }
+
+  #detachRelease(entry: TreeEntry): { element: NativeElement; roots: NativeRoot[] } | undefined {
+    const topInfo = this.#pageListeners.get(entry);
+    const topRoot = this.#pages.get(entry);
+    if (!topInfo || !topRoot) {
+      this.#release(entry);
+      return undefined;
+    }
+    const roots: NativeRoot[] = [];
+    const detachOne = (each: TreeEntry): void => {
+      this.#pending.delete(each);
+      const listener = this.#pageListeners.get(each);
+      this.#pageListeners.delete(each);
+      listener?.off();
+      const root = this.#pages.get(each);
+      this.#pages.delete(each);
+      if (root) roots.push(root);
+    };
+    for (const inner of entriesIn(entry.child)) detachOne(inner);
+    detachOne(entry);
+    return { element: topInfo.element, roots };
   }
 
   #release(entry: TreeEntry): void {
@@ -449,6 +528,9 @@ export class NavigationController {
 
   #destroyPage(entry: TreeEntry): void {
     this.#pending.delete(entry);
+    const listener = this.#pageListeners.get(entry);
+    this.#pageListeners.delete(entry);
+    listener?.off();
     const root = this.#pages.get(entry);
     this.#pages.delete(entry);
     root?.destroy();
@@ -503,12 +585,16 @@ export class NavigationController {
     // Pages are rendered once this render is done, not inside it.
     queueMicrotask(() => {
       if (entry.child !== nav) return;
-      if (entry.seed) {
-        const seed = entry.seed;
-        entry.seed = undefined;
-        this.#restore(nav, seed);
+      try {
+        if (entry.seed) {
+          const seed = entry.seed;
+          entry.seed = undefined;
+          this.#restore(nav, seed);
+        }
+        this.#flush();
+      } catch (error) {
+        this.#fail(error);
       }
-      this.#flush();
     });
     return () => {
       if (entry.child !== nav) return;
@@ -547,14 +633,14 @@ export class NavigationController {
     this.#select(tabs, route);
     // A tab's first page: settled() waits for it, as for a follow.
     const transition = branch.top ? this.#follow() : this.#transition(route);
-    if (!branch.top) this.#work = this.#work.then(() => transition);
     // A guard that stops the tab: back to the tab the router is on.
-    void Promise.resolve(transition)
+    const done = Promise.resolve(transition)
       .catch(() => undefined)
       .then(() => {
         const stopped = branch.entries.length === 0 || focusedLeaf(this.root)?.url !== this.router.currentURL;
         if (tabs.active === route && stopped) this.#select(tabs, previous);
       });
+    this.#work = this.#work.then(() => done);
   }
 
   // Tree → router ----------------------------------------------------------------------------------------------------
@@ -633,7 +719,7 @@ export class NavigationController {
    * Takes the router to the focused page: with the models its routes have, so their `model()` doesn't run again; by
    * URL when one of them is a placeholder, whose models aren't loaded.
    */
-  #follow(): Promise<unknown> {
+  #follow(options?: { fromPop?: boolean }): Promise<unknown> {
     const path = focusedPath(this.root);
     const leaf = path.at(-1);
     if (!leaf) return Promise.resolve();
@@ -643,17 +729,26 @@ export class NavigationController {
       path.every((entry) => entry.status === 'ready') &&
       dynamic.every((level) => level.model !== undefined && level.model !== null);
     // The routes without dynamic segments get their kept models too: a back to a list doesn't load it again.
-    const restore = byModels ? keepModels(this.instance, levels) : undefined;
+    const kept = byModels ? keepModels(this.instance, levels) : undefined;
+    // Ember switches `router.currentRoute` to `loading` during async hooks and leaves it there if aborted.
+    const previousRoute = this.router.currentRoute;
     let transition: unknown;
+    if (options?.fromPop) this.#startingPop = true;
     try {
       transition = byModels
         ? this.router.transitionTo(leaf.route, ...(dynamic.map((level) => level.model) as never[]), {
             queryParams: leaf.query,
           })
         : this.router.transitionTo(leaf.url);
+      kept?.bind(transition);
+      if (options?.fromPop && transition && typeof transition === 'object') {
+        this.#popTransitions.add(transition);
+      }
     } catch (error) {
-      restore?.();
+      kept?.restore();
       throw error;
+    } finally {
+      if (options?.fromPop) this.#startingPop = false;
     }
     const started = this.#transitions;
     let rejected = false;
@@ -661,7 +756,7 @@ export class NavigationController {
       .catch(() => {
         rejected = true;
       })
-      .finally(restore)
+      .finally(() => kept?.restore())
       .then(() => {
         // The router refused (a guard aborted, no redirect): the page is already off the screen, so it comes back,
         // and the tree shows where the router still is.
@@ -670,7 +765,11 @@ export class NavigationController {
           this.#transitions === started &&
           focusedLeaf(this.root) === leaf &&
           this.router.currentURL !== leaf.url;
-        if (refused) this.reconcile(this.router.currentRoute);
+        if (refused) {
+          const current = this.router.currentRoute;
+          const target = current && !isSubstate(current.name) ? current : previousRoute;
+          this.reconcile(target as Parameters<typeof chainOf>[0]);
+        }
       });
     this.#work = this.#work.then(() => done);
     return done;
@@ -683,34 +782,52 @@ export class NavigationController {
     const leaf = focusedLeaf(this.root);
     if (!history || !leaf) return;
     const write = { key: leaf.key, url: context.url, tree: snapshot(this.root) };
-    const current = isTreeState(history.state) ? history.state : undefined;
-    // A rewind (below) is under way: this write waits for it.
-    if (this.#writing) {
-      const after = this.#writing.then(() =>
-        this.#write(write, context.replaceHistory || context.method === 'replace' ? 'replace' : 'push'),
-      );
-      this.#writing = after;
-      this.#work = this.#work.then(() => after);
-      return;
-    }
-    const same = current?.key === leaf.key && history.url === write.url;
-    if (context.replaceHistory || same) return this.#write(write, 'replace');
-    if (context.method !== 'replace') return this.#write(write, 'push');
-    // A replace that took pages off with it (the wizard the new card takes the place of): history goes back to the
-    // entry of the newest page still in the tree, and the new page is pushed after it, so neither back nor forward
-    // shows the pages that went.
-    const trail = current ? trailOf(current) : [];
-    const alive = new Set([...entriesIn(this.root)].map((entry) => entry.key));
-    let gone = 0;
-    while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
-    if (gone === 0 || gone === trail.length) return this.#write(write, 'replace');
-    const expected = trail[trail.length - 1 - gone]!;
-    this.#writing = this.#rewind(gone + 1).then(() => {
+    const run = async (): Promise<void> => {
+      const current = isTreeState(history.state) ? history.state : undefined;
+      const firstWrite = !this.#historyWritten;
+      const same = current?.key === write.key && history.url === write.url;
+      if (firstWrite || context.replaceHistory || same) {
+        this.#write(write, 'replace');
+        return;
+      }
+      if (context.method !== 'replace') {
+        this.#write(write, 'push');
+        return;
+      }
+      // A replace that took pages off with it (the wizard the new card takes the place of): history goes back to the
+      // entry of the newest page still in the tree, and the new page is pushed after it (or replaces it when the
+      // target itself is that page), so neither back nor forward shows the pages that went.
+      const trail = current ? trailOf(current) : [];
+      const alive = keysInSnap(write.tree);
+      let gone = 0;
+      while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
+      if (gone === 0 || gone === trail.length) {
+        this.#write(write, 'replace');
+        return;
+      }
+      const expected = trail[trail.length - 1 - gone]!;
+      await this.#rewind(gone + 1);
       const now = history.state;
-      // Back where expected: push after it. Anywhere else (the browser didn't move), the replace as it was.
-      this.#write(write, isTreeState(now) && now.key === expected ? 'push' : 'replace');
-    });
-    const writing = this.#writing;
+      // Back where expected: push after it, unless the replace landed on that expected page itself.
+      const method = isTreeState(now) && now.key === expected && write.key !== expected ? 'push' : 'replace';
+      this.#write(write, method);
+    };
+
+    if (!this.#writing) {
+      const current = isTreeState(history.state) ? history.state : undefined;
+      const firstWrite = !this.#historyWritten;
+      const same = current?.key === write.key && history.url === write.url;
+      if (firstWrite || context.replaceHistory || same) return this.#write(write, 'replace');
+      if (context.method !== 'replace') return this.#write(write, 'push');
+      const trail = current ? trailOf(current) : [];
+      const alive = keysInSnap(write.tree);
+      let gone = 0;
+      while (gone < trail.length && !alive.has(trail[trail.length - 1 - gone]!)) gone++;
+      if (gone === 0 || gone === trail.length) return this.#write(write, 'replace');
+    }
+
+    const writing = (this.#writing ?? Promise.resolve()).then(run);
+    this.#writing = writing;
     this.#work = this.#work.then(() => writing);
     void writing.finally(() => {
       if (this.#writing === writing) this.#writing = undefined;
@@ -728,6 +845,7 @@ export class NavigationController {
       tree: write.tree,
       ...(trail.length ? { trail: trail.slice(-TRAIL) } : {}),
     };
+    this.#historyWritten = true;
     if (method === 'replace') history.replace(state, write.url);
     else history.push(state, write.url);
   }
@@ -758,20 +876,33 @@ export class NavigationController {
         this.#fail(error);
       }
     }
-    this.#fromPop = true;
     const leaf = focusedLeaf(this.root);
-    const follow = leaf && leaf.url === url ? this.#follow() : this.#transition(url);
+    const follow =
+      leaf && leaf.url === url ? this.#follow({ fromPop: true }) : this.#transition(url, { fromPop: true });
     this.#work = this.#work
       .then(() => follow)
       .then(() => {
-        this.#fromPop = false;
         // The router was already there (no transition): show the focused placeholder from where the router is.
-        if (focusedLeaf(this.root)?.status === 'placeholder') this.reconcile(this.router.currentRoute);
+        if (focusedLeaf(this.root)?.status === 'placeholder' && this.router.currentURL === url) {
+          this.reconcile(this.router.currentRoute, { replaceHistory: true });
+        }
       });
   };
 
-  #transition(url: string): Promise<unknown> {
-    return Promise.resolve(this.router.transitionTo(url)).catch(() => undefined);
+  #transition(url: string, options?: { fromPop?: boolean }): Promise<unknown> {
+    let transition: unknown;
+    if (options?.fromPop) this.#startingPop = true;
+    try {
+      transition = this.router.transitionTo(url);
+      if (options?.fromPop && transition && typeof transition === 'object') {
+        this.#popTransitions.add(transition);
+      }
+    } catch {
+      return Promise.resolve();
+    } finally {
+      if (options?.fromPop) this.#startingPop = false;
+    }
+    return Promise.resolve(transition).catch(() => undefined);
   }
 
   /** Brings the root stack to a snapshot from history (a reload). */
@@ -855,6 +986,7 @@ export class NavigationController {
 
   destroy(): void {
     this.#stopPop?.();
+    for (const finish of [...this.#releasing]) finish();
     for (const entry of entriesIn(this.root)) this.#destroyPage(entry);
     controllers.delete(this.document);
   }

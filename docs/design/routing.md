@@ -192,21 +192,23 @@ Building it found, and fixed:
 - `replaceWith` after a pop (a modal or a login closing) replaced the page under it; it now pushes once the focused
   page is off, and in another tab.
 - A tab's first transition wasn't awaited by `settled()`; a modal route's page was hidden on the web.
+- Concurrent `keepModels` calls, `@tabs` title/icon updates, rapid transitions sharing `history.state`, and
+  releasing an animated pop's page only once `navigatedFrom` fires are now handled and covered by tests (including
+  `keepModels` in `tests/routing-ember-contract.test.ts`).
 
 ### Not done
 
 - Provisional loading pages (phase 2).
 - `<Link>`, tabs' back behavior (back at a tab's root leaves the tabs' page instead of going to the first tab), error
   substate pages (a failed transition stays on the page, nothing is shown), slide direction on browser back/forward.
-- Rapid transitions: history entries are written once pages render, so two transitions in the same tick may share one.
-- `@tabs` changing after render.
+- Adding or removing tabs in `@tabs` after render (title and icon updates keep the existing tab stacks intact).
 
 ### Only a device can tell
 
-- `FrameNavigationHost.replace`: marks the current `NavigationEntry` `backstackVisible: false`, then navigates. Not run.
-- `FrameNavigationHost.backTo`: `Frame.goBack(entry)`, with `animated` off on the entry when asked. Not run.
+- `FrameNavigationHost.replace`: marks the current (or latest queued forward) `NavigationEntry`
+  `backstackVisible: false`, then navigates. Not run.
+- `FrameNavigationHost.backTo`: `Frame.goBack(entry)`, with `animated` off on `currentEntry` when asked. Not run.
 - Nested Frames: pushing into a Frame inside a page that is not shown yet (NativeScript queues it until loaded), and
   which Frame Android's back button and iOS's swipe act on when stacks are nested (the tree assumes the innermost
   focused one, as NativeScript does).
 - A Page shown as a modal for modal routes, and the `selectedIndexChange` event of a real TabView on a tap.
-- Releasing a page's render as soon as the tree drops it, while the native pop animation may still show it.
